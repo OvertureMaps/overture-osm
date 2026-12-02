@@ -28,8 +28,6 @@ Does not belong here:
 - Infrastructure as code and deployment config.
 - Anything consumed via a git ref. Downstream consumption is published packages only.
 
-Not yet ported from tf-data-platform, and tracked as follow-ups: the OSM history utilities in `omf`, the OSM-specific checks, and the PBF-to-Parquet container.
-
 ## CI
 
 - PR: [Test Python](.github/workflows/test_python.yml) (pytest with a 95% coverage gate, then build and `twine check`) and [Lint](.github/workflows/lint.yml) (ruff format and check) cover every package that matches the shape above. DCO and PR title checks come from the org-level [Overture PR Checks](https://github.com/OvertureMaps/.github/blob/main/docs/pull-request-checks.md).
