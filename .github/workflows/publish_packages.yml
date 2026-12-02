@@ -98,6 +98,7 @@ jobs:
           repositories: overture-osm
           permission-contents: write
           permission-workflows: write
+          clear-aws-credentials: "true" # later steps run build tooling that must not hold them
       # Computes the next version from the commits since this package's last
       # release tag, attributing each commit to the package by its changed
       # files (see path_filters in the package's pyproject.toml), and, if a

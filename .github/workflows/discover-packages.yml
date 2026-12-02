@@ -52,7 +52,7 @@ jobs:
         id: discover
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          CHANGED_DIRS: ${{ steps.changed-dirs.outputs.all_changed_files }}
+          CHANGED_DIRS: ${{ steps.changed-dirs.outputs.all_modified_files }}
         with:
           script: |
             const fs = require('fs');

@@ -39,7 +39,7 @@ git_describe_command = "git describe --dirty --tags --long --match 'my_package-v
 [tool.semantic_release]
 commit_parser = "conventional-monorepo"
 tag_format = "my_package-v{version}"
-allow_zero_version = true
+allow_zero_version = false # first release is 1.0.0; set true to start at 0.x
 
 [tool.semantic_release.commit_parser_options]
 path_filters = ["."]
@@ -54,7 +54,7 @@ Publishing a new package to PyPI also needs a one-time trusted-publisher setup, 
 ```toml
 [project]
 license = "MIT" # SPDX expression; don't also add a "License :: ..." classifier, setuptools rejects the combination
-license-files = ["../../LICENSE"]
+license-files = ["LICENSE"] # a copy inside the package directory; paths with ".." are not allowed
 keywords = ["overture", "overturemaps", "..."]
 classifiers = [
     "Development Status :: 4 - Beta",

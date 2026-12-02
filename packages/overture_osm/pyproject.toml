@@ -65,7 +65,9 @@ show_missing = true
 [tool.semantic_release]
 commit_parser = "conventional-monorepo"
 tag_format = "overture_osm-v{version}"
-allow_zero_version = true
+# The package is a 1:1 move of code that already has consumers, so the first
+# release is 1.0.0, not 0.1.0.
+allow_zero_version = false
 
 # path_filters (relative to this directory, since the release workflow cds
 # here) is what attributes a commit to this package: PSR checks the commit's
