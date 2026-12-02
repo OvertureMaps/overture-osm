@@ -1,0 +1,3 @@
+* text=auto
+# The name_vandalism prompts and SQL are pinned byte for byte by tests.
+*.py text eol=lf
