@@ -35,7 +35,7 @@ Does not belong here:
 
 ## Local development
 
-Requires [uv](https://docs.astral.sh/uv/), Python 3.11+, and JDK 17 (the version CI installs) for the Spark-backed tests.
+Requires [uv](https://docs.astral.sh/uv/), Python 3.11+, and JDK 17 (pinned in `packages/overture_osm/.java-version`, which CI reads) for the Spark-backed tests.
 
 ```sh
 cd packages/overture_osm

@@ -52,13 +52,14 @@ jobs:
         with:
           python-version-file: packages/${{ matrix.package }}/.python-version
 
-      # The tests start a local Spark session. Pin the JDK instead of relying
-      # on whichever version the runner image ships.
+      # Packages whose tests start a local Spark session declare their JDK in
+      # packages/<name>/.java-version; the others skip this step.
       - name: Install Java
+        if: hashFiles(format('packages/{0}/.java-version', matrix.package)) != ''
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version-file: packages/${{ matrix.package }}/.java-version
 
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
