@@ -4,11 +4,13 @@
 # both stay in lockstep on what "a package" means, instead of each carrying
 # its own copy of this logic.
 #
-# On pull_request/push, finds the packages/ subdirectories actually touched
-# by the diff (lowlysre/are-we-changed). On workflow_dispatch, considers
-# every directory under packages/, since a manual run always operates
-# repo-wide. Either way, a directory only counts if it looks like a real
-# package (has both pyproject.toml and tests/).
+# On push, finds the packages/ subdirectories actually touched by the diff
+# (lowlysre/are-we-changed), deleted files included, so only changed packages
+# are released. On pull_request and workflow_dispatch, considers every
+# directory under packages/, so the test and coverage gates run on every PR
+# even when it only touches the root or the workflows. Either way, a
+# directory only counts if it looks like a real package (has both
+# pyproject.toml and tests/).
 
 name: Discover Packages
 
@@ -38,11 +40,10 @@ jobs:
 
       - name: Find changed package directories
         id: changed-dirs
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'push'
         uses: lowlysre/are-we-changed@6055afb587c46c0585ddc7caac0cbfe65322622a # v0.1.0
         with:
           files: packages/**
-          files_ignore: packages/**/*.md
           dir_names: true
           dir_names_max_depth: 2
           json: true
@@ -63,7 +64,7 @@ jobs:
               fs.existsSync(path.join('packages', name, 'tests'));
 
             const candidates =
-              context.eventName === 'workflow_dispatch'
+              context.eventName !== 'push'
                 ? fs.readdirSync('packages', { withFileTypes: true })
                     .filter((entry) => entry.isDirectory())
                     .map((entry) => entry.name)

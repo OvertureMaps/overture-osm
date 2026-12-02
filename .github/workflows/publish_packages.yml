@@ -40,6 +40,7 @@ permissions: {} # no workflow-level access; each job grants only what it needs
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false # never cancel a release/publish mid-flight
+  queue: max # by default a newer pending run replaces an older pending one
 
 jobs:
   detect-changes:
@@ -120,8 +121,17 @@ jobs:
           build: "false"
 
       - name: Build package
-        if: github.event_name == 'workflow_dispatch' || steps.release.outputs.released == 'true'
+        if: github.event_name == 'push' && steps.release.outputs.released == 'true'
         working-directory: packages/${{ matrix.package }}
+        run: uv build
+
+      # Test PyPI refuses to overwrite a file, so a dispatch build gets a unique
+      # development version per run and attempt instead of the tag-derived one.
+      - name: Build package (smoke test)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: packages/${{ matrix.package }}
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: 0.0.0.dev${{ github.run_id }}${{ github.run_attempt }}
         run: uv build
 
       # Twine's built-in check is what PyPI itself uses to validate metadata

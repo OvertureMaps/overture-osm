@@ -7,21 +7,15 @@ elevation columns — see issue #4133.
 """
 
 import pytest
-from pyspark.sql import SparkSession
-from pyspark.sql.types import MapType, StringType, StructField, StructType
+from pyspark.sql.types import (
+    IntegerType,
+    MapType,
+    StringType,
+    StructField,
+    StructType,
+)
 
 from overture_osm.osm_common import osm_elevation_tag_transform_sql
-
-
-@pytest.fixture(scope="module")
-def spark():
-    session = (
-        SparkSession.builder.master("local[1]")
-        .appName("test_osm_elevation")
-        .getOrCreate()
-    )
-    yield session
-    session.stop()
 
 
 ELEVATION_CASES = [
@@ -45,16 +39,33 @@ ELEVATION_CASES = [
 ]
 
 
-@pytest.mark.parametrize("ele_value,expected", ELEVATION_CASES)
-def test_elevation_transform(spark, ele_value, expected):
+@pytest.fixture(scope="module")
+def elevations(spark):
+    """Evaluate every case in one Spark job; a job per case dominates the runtime."""
+    schema = StructType(
+        [
+            StructField("idx", IntegerType()),
+            StructField("tags", MapType(StringType(), StringType())),
+        ]
+    )
+    rows = [
+        (i, {"ele": ele} if ele is not None else {})
+        for i, (ele, _) in enumerate(ELEVATION_CASES)
+    ]
+    spark.createDataFrame(rows, schema=schema).createOrReplaceTempView("osm_features")
+
+    result = spark.sql(
+        f"SELECT idx, {osm_elevation_tag_transform_sql()} AS elevation FROM osm_features"
+    ).collect()
+    return {row.idx: row.elevation for row in result}
+
+
+@pytest.mark.parametrize(
+    "idx,ele_value,expected",
+    [(i, ele, expected) for i, (ele, expected) in enumerate(ELEVATION_CASES)],
+)
+def test_elevation_transform(elevations, idx, ele_value, expected):
     """Verify that elevation SQL produces correct integer from representative ele tags."""
-    schema = StructType([StructField("tags", MapType(StringType(), StringType()))])
-
-    tags = {"ele": ele_value} if ele_value is not None else {}
-    df = spark.createDataFrame([(tags,)], schema=schema)
-    df.createOrReplaceTempView("osm_features")
-
-    sql = f"SELECT {osm_elevation_tag_transform_sql()} AS elevation FROM osm_features"
-    result = spark.sql(sql).collect()[0]["elevation"]
+    result = elevations[idx]
 
     assert result == expected, f"ele='{ele_value}': got {result}, expected {expected}"

@@ -18,9 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
 ]
 dependencies = [
-    # osm_common imports overture_core.strings_sql and overture_core.uuids_sql,
-    # both present in the 1.x and 2.x lines.
-    "overture-core>=1.4.0,<3.0.0",
+    "overture-core>=2.0.0,<3.0.0",
 ]
 
 [project.urls]

@@ -8,22 +8,18 @@ Evaluated through Spark SQL so the Java regex escaping is exercised for real.
 """
 
 import pytest
-from pyspark.sql import SparkSession
-from pyspark.sql.types import MapType, StringType, StructField, StructType
+from pyspark.sql.types import (
+    IntegerType,
+    MapType,
+    StringType,
+    StructField,
+    StructType,
+)
 
 from overture_osm.osm_common import clean_name_value_sql, osm_tags_to_names_sql
 
 # Same Java regex the overture-schema-pyspark `stripped` check uses.
 STRIPPED_PATTERN = r"(?sU)^[^\\s\\p{Cc}](.*[^\\s\\p{Cc}])?\\z"
-
-
-@pytest.fixture(scope="module")
-def spark():
-    session = (
-        SparkSession.builder.master("local[1]").appName("test_osm_names").getOrCreate()
-    )
-    yield session
-    session.stop()
 
 
 NAME_CASES = [
@@ -77,19 +73,38 @@ NAME_CASES = [
 ]
 
 
-@pytest.mark.parametrize("raw,expected", NAME_CASES)
-def test_clean_name_value(spark, raw, expected):
-    df = spark.createDataFrame(
-        [(raw,)], schema=StructType([StructField("v", StringType())])
+# NAME_CASES mixes plain tuples and pytest.param(..., id=...) entries.
+CASES = [(c.values if hasattr(c, "values") else c) for c in NAME_CASES]
+CASE_IDS = [
+    getattr(c, "id", None) or repr(raw)[:40] for c, (raw, _) in zip(NAME_CASES, CASES)
+]
+
+
+@pytest.fixture(scope="module")
+def cleaned_names(spark):
+    """Evaluate every case in one Spark job; a job per case dominates the runtime."""
+    schema = StructType(
+        [StructField("idx", IntegerType()), StructField("v", StringType())]
     )
-    df.createOrReplaceTempView("names_in")
+    rows = [(i, raw) for i, (raw, _) in enumerate(CASES)]
+    spark.createDataFrame(rows, schema=schema).createOrReplaceTempView("names_in")
 
     cleaned = clean_name_value_sql("v")
-    row = spark.sql(
-        f"SELECT {cleaned} AS cleaned, "
+    result = spark.sql(
+        f"SELECT idx, {cleaned} AS cleaned, "
         f"({cleaned}) IS NULL OR ({cleaned}) RLIKE '{STRIPPED_PATTERN}' AS stripped "
         "FROM names_in"
-    ).collect()[0]
+    ).collect()
+    return {row.idx: row for row in result}
+
+
+@pytest.mark.parametrize(
+    "idx,raw,expected",
+    [(i, raw, expected) for i, (raw, expected) in enumerate(CASES)],
+    ids=CASE_IDS,
+)
+def test_clean_name_value(cleaned_names, idx, raw, expected):
+    row = cleaned_names[idx]
 
     assert row.cleaned == expected, f"{raw!r}: got {row.cleaned!r}"
     assert row.stripped, f"{raw!r}: {row.cleaned!r} fails the stripped check"
