@@ -52,6 +52,14 @@ jobs:
         with:
           python-version-file: packages/${{ matrix.package }}/.python-version
 
+      # The tests start a local Spark session. Pin the JDK instead of relying
+      # on whichever version the runner image ships.
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -63,8 +71,6 @@ jobs:
 
       - name: Run tests
         working-directory: packages/${{ matrix.package }}
-        # overture_osm's tests start a local Spark session, which uses the
-        # JDK preinstalled on the runner image.
         run: uv run pytest -v --cov --cov-report=term-missing --cov-fail-under=95
 
       - name: Build package

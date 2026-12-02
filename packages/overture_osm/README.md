@@ -27,4 +27,4 @@ uv sync --extra dev
 uv run pytest -v --cov
 ```
 
-The `osm_names` and `osm_elevation` tests evaluate the generated SQL in a local Spark session, so they need Java on the machine.
+The `osm_names` and `osm_elevation` tests evaluate the generated SQL in a local Spark session, so they need JDK 17 on the machine, the version CI installs.
