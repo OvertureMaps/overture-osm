@@ -5,7 +5,7 @@
 
 Common SparkSQL helper functions for converting OSM data to Overture format, plus the prompts and SQL builders for the OSM name vandalism check.
 
-Shared by `overture_base`, `overture_buildings`, and other theme packages that process OpenStreetMap data. Moved from `tf-data-platform`'s `overture_osm` module; the import path `overture_osm.osm_common` is unchanged.
+Shared by `overture_base`, `overture_buildings`, and other theme packages that process [OpenStreetMap](https://www.openstreetmap.org) data. Moved from `tf-data-platform`'s `overture_osm` module; the import path `overture_osm.osm_common` is unchanged.
 
 ## Modules
 

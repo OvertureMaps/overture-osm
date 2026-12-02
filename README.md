@@ -7,7 +7,7 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-0EC1BD?labelColor=001A39)](https://docs.astral.sh/ruff/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-05A5AF?labelColor=001A39)](LICENSE)
 
-Code for turning raw OpenStreetMap (OSM) data into a trustworthy, versioned internal dataset for Overture. This repo is the OSM home that [RFD 102](https://github.com/OvertureMaps/rfd/discussions/102) carves out of tf-data-platform.
+Code for turning raw [OpenStreetMap](https://www.openstreetmap.org) (OSM) data into a versioned internal dataset for Overture. This repo is the OSM home that [RFD 102](https://github.com/OvertureMaps/rfd/discussions/102) carves out of tf-data-platform.
 
 A monorepo of independently versioned, independently published Python packages. Each directory under [`packages/`](packages) with a `pyproject.toml` and a `tests/` directory is one package.
 
