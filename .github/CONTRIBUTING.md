@@ -105,8 +105,13 @@ The override is dev-only: it never ends up in the built package's metadata. Do n
 cd packages/my_package
 uv sync --extra dev
 uv run pytest -v
-uv run ruff format .
-uv run ruff check .
+```
+
+Lint and format run from the repository root, where `pyproject.toml` pins the ruff version CI uses:
+
+```bash
+uv run ruff format
+uv run ruff check
 ```
 
 Install the pre-commit hook once per clone if you want formatting caught before you push:
