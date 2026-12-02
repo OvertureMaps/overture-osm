@@ -47,4 +47,4 @@ uv run pytest
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to add a package and run tests and lint locally. See [`PACKAGE_VERSIONING.md`](PACKAGE_VERSIONING.md) for how a version bump turns into a PyPI release.
+See [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) for how to add a package and run tests and lint locally. See [`PACKAGE_VERSIONING.md`](docs/PACKAGE_VERSIONING.md) for how a version bump turns into a PyPI release.
