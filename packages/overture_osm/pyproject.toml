@@ -1,0 +1,81 @@
+[project]
+name = "overture-osm"
+dynamic = ["version"]
+description = "Common OSM-to-Overture SQL helpers shared across theme packages"
+authors = [
+    {name = "Overture Maps Foundation"}
+]
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11"
+keywords = ["overture", "overturemaps", "openstreetmap", "osm", "spark"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+]
+dependencies = [
+    # Wide range for now: osm_common only uses strings_sql and uuids_sql, which
+    # exist in 1.x and 2.x. Whether to keep it wide or require 2.x is still open.
+    "overture-core>=1.4.0,<3.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/OvertureMaps/overture-osm"
+Source = "https://github.com/OvertureMaps/overture-osm/tree/main/packages/overture_osm"
+Issues = "https://github.com/OvertureMaps/overture-osm/issues"
+
+[project.optional-dependencies]
+dev = [
+    "pyspark>=3.5.0",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=77.0.3", "setuptools_scm>=8.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["overture_osm"]
+
+[tool.setuptools_scm]
+root = "../.."
+tag_regex = "^overture_osm-v(?P<version>.*)$"
+git_describe_command = "git describe --dirty --tags --long --match 'overture_osm-v*'"
+# PyPI (and Test PyPI) rejects local version identifiers (the "+g<hash>"
+# suffix setuptools_scm appends between tags), so drop it. Only affects
+# unreleased/dirty builds (e.g. the workflow_dispatch smoke test) — a real
+# release always builds from a clean tag.
+local_scheme = "no-local-version"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["overture_osm"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+
+[tool.semantic_release]
+commit_parser = "conventional-monorepo"
+tag_format = "overture_osm-v{version}"
+# The package is a 1:1 move of code that already has consumers, so the first
+# release is 1.0.0, not 0.1.0.
+allow_zero_version = false
+
+# path_filters (relative to this directory, since the release workflow cds
+# here) is what attributes a commit to this package: PSR checks the commit's
+# actual changed files, not its scope.
+[tool.semantic_release.commit_parser_options]
+path_filters = ["."]
+# Floor every recognized conventional type at a patch bump so any
+# release-worthy push to this package always produces a new version.
+# PSR 10.6.1's pydantic schema wants LevelBump's raw IntEnum value here, not
+# the string name -- 2 == LevelBump.PATCH.
+default_bump_level = 2

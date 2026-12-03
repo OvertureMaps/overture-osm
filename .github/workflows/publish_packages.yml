@@ -1,0 +1,157 @@
+# Publish Python Packages
+#
+# Auto-discovers packages the same way as test_python.yml (see
+# discover-packages.yml). On push to main: for each package actually touched
+# by that push, python-semantic-release inspects the commits since that
+# package's last release tag — attributing them by which files they touched
+# (path_filters), not by a required commit scope — and decides whether a
+# release is warranted. A release creates and pushes a
+# `<package_dir>-v<version>` tag and a GitHub Release — no version bump or
+# changelog is ever committed back to the branch — then builds and publishes
+# to real PyPI via trusted publishing.
+#
+# On workflow_dispatch: a pure smoke test. No tagging, no GitHub Release, no
+# push, every package gets built from its current (unreleased) state and
+# published to Test PyPI instead, so the packaging/publishing pipeline can be
+# exercised without touching main's release history or real PyPI.
+#
+# See PACKAGE_VERSIONING.md for the full flow and the one-time
+# trusted-publisher setup (on both pypi.org and test.pypi.org) a new package
+# needs.
+#
+# Every build (real or smoke test) is validated with `twine check --strict`
+# before any upload, catching bad PyPI metadata (broken README rendering,
+# missing/invalid classifiers, etc.) as a CI failure instead of a broken
+# PyPI project page.
+#
+# If publishing fails after the tag is pushed, delete the tag and GitHub
+# Release, then re-run.
+
+name: Publish Python Packages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {} # no workflow-level access; each job grants only what it needs
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false # never cancel a release/publish mid-flight
+  queue: max # by default a newer pending run replaces an older pending one
+
+jobs:
+  detect-changes:
+    name: detect-changes
+    permissions:
+      contents: read # forwarded to discover-packages.yml's checkout step
+    uses: $/.github/workflows/discover-packages.yml
+
+  release:
+    name: release ${{ matrix.package }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    environment:
+      # workflow_dispatch never touches the real pypi-<package> environment
+      # (and its trusted publisher scoped to pypi.org) — it publishes under a
+      # separate testpypi-<package> environment scoped to test.pypi.org.
+      name: ${{ github.event_name == 'workflow_dispatch' && format('testpypi-{0}', matrix.package) || format('pypi-{0}', matrix.package) }}
+    permissions:
+      contents: read # checkout; the release tag is pushed with the app token
+      id-token: write # PyPI/TestPyPI trusted publishing
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.detect-changes.outputs.packages) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # uv 0.13.4 is the first release that no longer trusts the compromised
+      # emSign ECC Root CA - G3 (GHSA-hq85-5cpj-mr62).
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ">=0.13.4"
+          enable-cache: false # this job publishes a runtime artifact; don't risk a poisoned cache
+
+      # GITHUB_TOKEN can never be granted the `workflows` permission, so PSR's
+      # tag push is rejected the moment the pushed history contains any
+      # `.github/workflows/*` change since the last successful push (hit
+      # this releasing overture_core-v0.7.0 in overture-core).
+      # overture-pull-requester already has contents:write + workflows:write,
+      # so mint a token from it instead (same pattern as
+      # tf-places-matcher-model's reusable-maven-deploy.yml).
+      - name: Generate release push token
+        if: github.event_name == 'push'
+        id: app-token
+        uses: OvertureMaps/workflows/.github/actions/releaser-token@ba612d4c85b179dee7ecbe55be32d670cba9de86 # v1.0.3
+        with:
+          role-to-assume: arn:aws:iam::816069134238:role/gha-pull-requester-secrets-reader
+          secret-id: omf-github-terraform/pull-requester/pem
+          client-id: Iv23liiN80WEARreTV7m # https://github.com/apps/overture-pull-requester
+          repositories: overture-osm
+          permission-contents: write
+          permission-workflows: write
+          clear-aws-credentials: "true" # later steps run build tooling that must not hold them
+      # Computes the next version from the commits since this package's last
+      # release tag, attributing each commit to the package by its changed
+      # files (see path_filters in the package's pyproject.toml), and, if a
+      # release is warranted, tags and pushes it (no commit, no committed
+      # changelog — release notes go to the GitHub Release instead). Skipped
+      # on workflow_dispatch, which only smoke-tests build/publish.
+      - name: Release ${{ matrix.package }}
+        id: release
+        if: github.event_name == 'push'
+        uses: python-semantic-release/python-semantic-release@b700dbeb1f431a0fcc30a79f3f0869407fe07278 # v10.7.0
+        with:
+          directory: packages/${{ matrix.package }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          commit: "false"
+          tag: "true"
+          push: "true"
+          changelog: "false"
+          vcs_release: "true"
+          build: "false"
+
+      - name: Build package
+        if: github.event_name == 'push' && steps.release.outputs.released == 'true'
+        working-directory: packages/${{ matrix.package }}
+        run: uv build
+
+      # Test PyPI refuses to overwrite a file, so a dispatch build gets a unique
+      # development version per run and attempt instead of the tag-derived one.
+      - name: Build package (smoke test)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: packages/${{ matrix.package }}
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: 0.0.0.dev${{ github.run_id }}${{ github.run_attempt }}
+        run: uv build
+
+      # Twine's built-in check is what PyPI itself uses to validate metadata
+      # (long_description rendering, required fields, valid classifiers) at
+      # upload time; running it here fails the build early instead of
+      # silently rejecting or mangling the package's PyPI page.
+      - name: Check package metadata
+        if: github.event_name == 'workflow_dispatch' || steps.release.outputs.released == 'true'
+        working-directory: packages/${{ matrix.package }}
+        run: uvx twine check --strict dist/*
+
+      - name: Publish to PyPI
+        if: github.event_name == 'push' && steps.release.outputs.released == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: packages/${{ matrix.package }}/dist
+
+      - name: Publish to Test PyPI (smoke test)
+        if: github.event_name == 'workflow_dispatch'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: packages/${{ matrix.package }}/dist
+          repository-url: https://test.pypi.org/legacy/

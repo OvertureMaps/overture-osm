@@ -14,6 +14,35 @@ updates:
       docker:
         patterns:
           - "docker/*"
+      overture-workflows:
+        patterns:
+          - "OvertureMaps/workflows*"
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "bot"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # Maintain uv-managed Python package dependencies (all public PyPI, no
+  # CodeArtifact registry needed here).
+  - package-ecosystem: "uv"
+    directories:
+      - "/"
+      - "/packages/*"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    groups:
+      python-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "bot"
     cooldown:
