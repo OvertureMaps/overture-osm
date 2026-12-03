@@ -7,7 +7,7 @@ on:
 permissions: {} # no workflow-level access; each job grants only what it needs
 
 concurrency:
-  group: lint-${{ github.head_ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
