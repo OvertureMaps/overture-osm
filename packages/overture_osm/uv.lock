@@ -557,7 +557,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "overture-core", specifier = ">=2.0.0,<3.0.0" },
+    { name = "overture-core", specifier = ">=1.4.0,<3.0.0" },
     { name = "pyspark", marker = "extra == 'dev'", specifier = ">=3.5.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.0.0" },
