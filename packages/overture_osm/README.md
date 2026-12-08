@@ -9,7 +9,7 @@ Shared by `overture_base`, `overture_buildings`, and other theme packages that p
 
 ## Modules
 
-- `overture_osm.osm_common`: functions that return SparkSQL strings for OSM-to-Overture conversion (names, heights, surfaces, elevation, sources, bbox, lifecycle-prefix deletion checks) and `OvertureNameSpace`, the UUID v3 namespaces per theme. It uses `overture-core`'s `strings_sql` and `uuids_sql`.
+- `overture_osm.osm_common`: functions that return SparkSQL strings for OSM-to-Overture conversion (names, heights, surfaces, elevation, sources, bbox, lifecycle-prefix deletion checks) and `OvertureNameSpace`, the UUID v3 namespaces per theme. It uses `overture-core`'s `strings_sql` and `uuids_sql`, and re-exports `bbox_from_geometry_sql` from `overture-spark`.
 - `overture_osm.name_vandalism`: the Bedrock prompts (`SYSTEM_PROMPT`, `LANGUAGE_DETECTION_PROMPT`) and the Athena/Trino SQL builders (`get_raw_inference_cte`, `get_json_parse_expression`, `get_language_detection_ctes`) the name vandalism check DAG runs. The strings are pinned byte for byte by tests, so any edit is a deliberate change. Table names, S3 paths, thresholds and task functions stay in the DAG.
 - `overture_osm.history_tags`: `HISTORY_TAG_PREFIX` and `history_tag_name(ds)`, the `ds-YYYY-MM-DD` tag name for the OSM history Iceberg table state through an OSC day. `history_tag_name` raises `ValueError` unless `ds` is a zero-padded calendar date. Standard library only.
 - `overture_osm.pbf_to_parquet`: `PbfToParquetJob`, a `runner-python` job that converts an OSM PBF file on S3 to parquet on S3. It replaces `containers/pbf-to-parquet/run.sh` in `tf-data-platform`. Standard library only.

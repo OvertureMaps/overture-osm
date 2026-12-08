@@ -21,6 +21,7 @@ dependencies = [
     # Wide range for now: osm_common only uses strings_sql and uuids_sql, which
     # exist in 1.x and 2.x. Whether to keep it wide or require 2.x is still open.
     "overture-core>=1.4.0,<3.0.0",
+    "overture-spark>=1.3.0,<2.0.0",
 ]
 
 [project.urls]
