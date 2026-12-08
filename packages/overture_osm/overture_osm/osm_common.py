@@ -5,6 +5,7 @@ from uuid import UUID
 
 from overture_core.strings_sql import stripped_string_sql
 from overture_core.uuids_sql import generate_uuid3_sql
+from overture_spark.bbox import bbox_from_geometry_sql as bbox_from_geometry_sql
 
 
 class OvertureNameSpace(Enum):
@@ -342,44 +343,3 @@ def osm_elevation_tag_transform_sql() -> str:
             )
         ELSE NULL
     END"""
-
-
-# Float32 bbox rounding factors. Casting a double bound to float32 may land on
-# the wrong side of the original value; nudge by one float32 mantissa ULP
-# toward the correct side.
-_RND_TOWARDS_ZERO = "0.9999998807907104"  # 1 - 2**-23
-_RND_AWAY_FROM_ZERO = "1.0000001192092896"  # 1 + 2**-23
-
-
-def _next_float_below_sql(value: str) -> str:
-    return f"""(CASE
-        WHEN CAST({value} AS FLOAT) > {value} AND {value} < 0
-            THEN CAST({value} * {_RND_AWAY_FROM_ZERO} AS FLOAT)
-        WHEN CAST({value} AS FLOAT) > {value}
-            THEN CAST({value} * {_RND_TOWARDS_ZERO} AS FLOAT)
-        ELSE CAST({value} AS FLOAT)
-    END)"""
-
-
-def _next_float_above_sql(value: str) -> str:
-    return f"""(CASE
-        WHEN CAST({value} AS FLOAT) < {value} AND {value} < 0
-            THEN CAST({value} * {_RND_TOWARDS_ZERO} AS FLOAT)
-        WHEN CAST({value} AS FLOAT) < {value}
-            THEN CAST({value} * {_RND_AWAY_FROM_ZERO} AS FLOAT)
-        ELSE CAST({value} AS FLOAT)
-    END)"""
-
-
-def bbox_from_geometry_sql(geometry: str = "ST_GeomFromWKB(geometry)") -> str:
-    """SparkSQL expression: Overture bbox struct from a Sedona geometry.
-
-    Bounds are float32, rounded outward so the float bbox always contains
-    the double-precision geometry.
-    """
-    return f"""named_struct(
-        'xmin', {_next_float_below_sql(f"ST_XMin({geometry})")},
-        'xmax', {_next_float_above_sql(f"ST_XMax({geometry})")},
-        'ymin', {_next_float_below_sql(f"ST_YMin({geometry})")},
-        'ymax', {_next_float_above_sql(f"ST_YMax({geometry})")}
-    )"""

@@ -21,8 +21,11 @@ def test_uuid_v3_sql_uses_rfc_4122_generation(namespace):
 def test_bbox_from_geometry_sql_defaults_to_wkb_geometry_column():
     sql = bbox_from_geometry_sql()
 
-    for corner in ("xmin", "xmax", "ymin", "ymax"):
-        assert f"'{corner}'" in sql
+    # GeoParquet 1.1 requires xmin, ymin, xmax, ymax field order.
+    positions = [
+        sql.index(f"'{corner}'") for corner in ("xmin", "ymin", "xmax", "ymax")
+    ]
+    assert positions == sorted(positions)
     assert "ST_XMin(ST_GeomFromWKB(geometry))" in sql
     assert "ST_YMax(ST_GeomFromWKB(geometry))" in sql
     # float32 bounds must round outward so the bbox contains the geometry.
