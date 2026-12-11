@@ -1,8 +1,10 @@
 from overture_osm.osm_common import (
     height_case_sql,
     height_transform_sql,
+    osm_id_prefix_sql,
     osm_layer_to_level_sql,
     osm_lifecycle_deleted_sql,
+    osm_to_overture_sources_sql,
     source_tags_filter_sql,
 )
 
@@ -43,3 +45,28 @@ def test_height_transform_sql_keeps_only_positive_heights():
         WHEN {case} > 0 THEN {case} ELSE NULL
     END)"""
     )
+
+
+def test_osm_id_prefix_sql_maps_each_element_type(spark):
+    df = spark.createDataFrame(
+        [("node",), ("way",), ("relation",), ("area",)], "type string"
+    )
+    got = {
+        r.type: r.prefix
+        for r in df.selectExpr("type", f"{osm_id_prefix_sql()} AS prefix").collect()
+    }
+
+    assert got == {"node": "n", "way": "w", "relation": "r", "area": "a"}
+
+
+def test_sources_record_id_uses_element_type_prefix(spark):
+    df = spark.sql(
+        "SELECT 'way' AS type, 42L AS id, 7 AS version, "
+        "timestamp'2025-01-01 00:00:00' AS updated_at"
+    )
+    sql = osm_to_overture_sources_sql(
+        pull_date="2025-06-01", provider="p", resource="r", license_type="l"
+    )
+    record_id = df.selectExpr(f"{sql}[0].record_id AS record_id").first().record_id
+
+    assert record_id == "w42@7"
