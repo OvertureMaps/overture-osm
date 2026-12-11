@@ -7,6 +7,8 @@ from overture_core.strings_sql import stripped_string_sql
 from overture_core.uuids_sql import generate_uuid3_sql
 from overture_spark.bbox import bbox_from_geometry_sql as bbox_from_geometry_sql
 
+from overture_osm.osm_types import OsmType
+
 
 class OvertureNameSpace(Enum):
     INFRASTRUCTURE = UUID("a3fbee78-be68-4a26-a099-d5722fbba3cf")
@@ -83,6 +85,18 @@ def _sql_string_literal(value: str) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
+def osm_id_prefix_sql(osm_type: str = "type") -> str:
+    """SparkSQL expression giving the one-letter id prefix for an OSM element type.
+
+    Types other than node, way and relation fall back to their first letter.
+
+    Args:
+        osm_type: SQL expression for the element type (`node`, `way` or `relation`).
+    """
+    whens = " ".join(f"WHEN '{t.value}' THEN '{t.short_name}'" for t in OsmType)
+    return f"CASE {osm_type} {whens} ELSE substring({osm_type}, 1, 1) END"
+
+
 def osm_to_overture_sources_sql(
     osm_id="id",
     osm_type="type",
@@ -122,7 +136,7 @@ def osm_to_overture_sources_sql(
             'dataset', 'OpenStreetMap',
             'license', {license_literal},
             'record_id', concat(
-                substring({osm_type}, 1, 1),
+                {osm_id_prefix_sql(osm_type)},
                 cast({osm_id} as string),
                 '@',
                 cast({osm_version} as string)
