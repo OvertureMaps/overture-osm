@@ -7,7 +7,7 @@ from overture_core.strings_sql import stripped_string_sql
 from overture_core.uuids_sql import generate_uuid3_sql
 from overture_spark.bbox import bbox_from_geometry_sql as bbox_from_geometry_sql
 
-from overture_osm.osm_types import OSM_TYPES
+from overture_osm.osm_types import OsmType
 
 
 class OvertureNameSpace(Enum):
@@ -93,7 +93,7 @@ def osm_id_prefix_sql(osm_type: str = "type") -> str:
     Args:
         osm_type: SQL expression for the element type (`node`, `way` or `relation`).
     """
-    whens = " ".join(f"WHEN '{t.name}' THEN '{t.short_name}'" for t in OSM_TYPES)
+    whens = " ".join(f"WHEN '{t.value}' THEN '{t.short_name}'" for t in OsmType)
     return f"CASE {osm_type} {whens} ELSE substring({osm_type}, 1, 1) END"
 
 

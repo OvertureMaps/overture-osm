@@ -1,23 +1,19 @@
 """OSM element types and their one-letter id prefixes."""
 
-from dataclasses import dataclass
+from enum import Enum
 
 
-@dataclass(frozen=True)
-class OsmType:
+class OsmType(Enum):
     """An OSM element type.
 
-    Attributes:
-        name: Value of the `type` partition in OSM parquet (`type=<name>`).
-        short_name: One-letter prefix in Overture OSM ids, for example `w123`.
+    The value is the `type` partition in OSM parquet (`type=<value>`).
     """
 
-    name: str
-    short_name: str
+    NODE = "node"
+    WAY = "way"
+    RELATION = "relation"
 
-
-NODE = OsmType("node", "n")
-WAY = OsmType("way", "w")
-RELATION = OsmType("relation", "r")
-
-OSM_TYPES: tuple[OsmType, ...] = (NODE, WAY, RELATION)
+    @property
+    def short_name(self) -> str:
+        """One-letter prefix in Overture OSM ids, for example `w123`."""
+        return self.value[0]
