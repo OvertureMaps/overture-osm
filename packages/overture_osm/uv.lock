@@ -4,8 +4,8 @@ requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.12' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.12' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.12' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.12' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -688,7 +688,7 @@ wheels = [
 
 [[package]]
 name = "overture-core"
-version = "2.1.0"
+version = "3.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -699,9 +699,9 @@ dependencies = [
     { name = "requests" },
     { name = "sqlglot" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/f0/b6d349f2af579984457e229f2ce49a615e1c70d73dacfbcbdeadf15d973f/overture_core-2.1.0.tar.gz", hash = "sha256:8c82c5837b31a20e89955cfeada246a6f9d0991affae0c4e8c4853ebb0323857", size = 323933, upload-time = "2026-11-30T17:36:35.821Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b7/9d/b9e9c66c1ed7eb52f7f51c325e3f1954a51feee9669fa8f0cd260482c224/overture_core-3.0.0.tar.gz", hash = "sha256:3886049d4c3d53bf87ecb48e2cd946c90cfb3b544ea2d27d7439ce098b6d0a6e", size = 427225, upload-time = "2026-12-14T19:58:28.873Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4d/05/63a6956400f00ec58b72af660dd1f02a008defbcfe41bd32de100a7e7ca2/overture_core-2.1.0-py3-none-any.whl", hash = "sha256:75abcab3eed8588ee02e6bd91c272f583a774fc34dc2d4f0786020a59543dda7", size = 112102, upload-time = "2026-11-30T17:36:34.429Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/3d/0490f6e5d4e22c458dc47d35d641d74d4b3f61fade83c4096f6ca05be212/overture_core-3.0.0-py3-none-any.whl", hash = "sha256:9d210558f290b76c185872b3521f95823d058b07e3d52334fca05647690ebdf8", size = 150262, upload-time = "2026-12-14T19:58:27.524Z" },
 ]
 
 [package.optional-dependencies]
@@ -726,7 +726,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "overture-core", specifier = ">=1.4.0,<3.0.0" },
+    { name = "overture-core", specifier = ">=3.0.0,<4.0.0" },
     { name = "overture-spark", specifier = ">=1.3.0,<2.0.0" },
     { name = "pyspark", marker = "extra == 'dev'", specifier = ">=3.5.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
