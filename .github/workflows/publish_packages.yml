@@ -91,7 +91,7 @@ jobs:
       - name: Generate release push token
         if: github.event_name == 'push'
         id: app-token
-        uses: OvertureMaps/workflows/.github/actions/releaser-token@b7c248ccc5c359f79d425e95207d7ebe0358ed80 # v1.0.4
+        uses: OvertureMaps/workflows/.github/actions/releaser-token@db4eaf34e887f0531b3afd574bfdc6be9e98e812 # v2.2.3
         with:
           role-to-assume: arn:aws:iam::816069134238:role/gha-pull-requester-secrets-reader
           secret-id: omf-github-terraform/pull-requester/pem
