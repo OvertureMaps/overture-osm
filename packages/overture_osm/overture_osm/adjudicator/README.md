@@ -18,6 +18,28 @@ It does not own GERS registry generation or validation.
 - `reset_copy_formats.py` writes staging data directly to both output formats
   when adjudication is skipped.
 
+```mermaid
+flowchart LR
+    Baseline[Baseline snapshot] --> Base[Base policy]
+    Violations[Violation records] --> Base
+    FastForward[Fast-forward records] --> Base
+    Base --> BaseOps[Base ops]
+
+    Baseline --> Seeds[State seeds]
+    Today[Today's snapshot] --> Seeds
+    StateChecks[State check results] --> Seeds
+
+    BaseOps --> Fix[Fix content]
+    Seeds --> Fix
+    Fix --> Merge[Merge]
+    Today --> Merge
+    Merge --> Geo[GeoParquet]
+    Merge --> Legacy[Parquet]
+
+    Reset[Reset/copy bypass] --> Geo
+    Reset --> Legacy
+```
+
 ## Operation policy
 
 The base pass uses event-style violation names. A baseline violation or
