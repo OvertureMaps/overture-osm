@@ -30,6 +30,7 @@ from overture_osm.adjudicator import (
     create_reset_geometry_view,
     parse_violation_names,
     run_base_ops,
+    run_fix_content,
 )
 
 T1 = "2026-08-01 00:00:00"
@@ -210,3 +211,23 @@ def test_sql_name_list():
         "'violation_a', 'violation_b'"
     )
     assert _sql_name_list([]) == "''"
+
+
+def test_run_fix_content_with_no_seeds_returns_empty_schema():
+    from unittest.mock import MagicMock
+
+    spark = MagicMock()
+    seeds_df = MagicMock()
+    seeds_df.persist.return_value = seeds_df
+    seeds_df.count.return_value = 0
+    empty_df = MagicMock()
+    spark.sql.side_effect = [seeds_df, empty_df]
+
+    result = run_fix_content(
+        spark,
+        "test_entity_violations",
+        ["building_huge"],
+        ["broken_coastline_crossing"],
+    )
+
+    assert result is empty_df

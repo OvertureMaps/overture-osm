@@ -18,10 +18,12 @@ from overture_osm.history.core import (
     create_osc_history_rows_view,
     dedup_osc_versions,
     drop_all_history_tags,
+    get_last_osc_date,
     merge_append_versions,
     merge_demote_flags,
     merge_update_geometry,
     select_osc_bundles_to_apply,
+    set_last_osc_date,
     tag_history_snapshot,
 )
 
@@ -386,6 +388,36 @@ class TestTagHelpers:
         spark.sql.return_value.collect.return_value = []
         drop_all_history_tags(spark, "cat.osm.planet_history")
         assert spark.sql.call_count == 1
+
+    def test_get_last_osc_date(self):
+        spark = MagicMock()
+        spark.sql.return_value.collect.return_value = [
+            {"key": "other", "value": "ignored"},
+            {"key": "overture.osm.last_osc_date", "value": "2025-06-15"},
+        ]
+
+        assert get_last_osc_date(spark, "cat.osm.planet_history") == "2025-06-15"
+
+    def test_get_last_osc_date_when_unset(self):
+        spark = MagicMock()
+        spark.sql.return_value.collect.return_value = []
+
+        assert get_last_osc_date(spark, "cat.osm.planet_history") is None
+
+    def test_set_last_osc_date(self):
+        spark = MagicMock()
+        set_last_osc_date(spark, "cat.osm.planet_history", "2025-06-15")
+
+        sql = spark.sql.call_args.args[0]
+        assert "SET TBLPROPERTIES" in sql
+        assert "overture.osm.last_osc_date" in sql
+        assert "2025-06-15" in sql
+
+    def test_set_last_osc_date_rejects_malformed_date(self):
+        spark = MagicMock()
+        with pytest.raises(ValueError):
+            set_last_osc_date(spark, "cat.osm.planet_history", "2025-02-30")
+        spark.sql.assert_not_called()
 
 
 class TestSelectOscBundlesToApply:

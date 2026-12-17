@@ -8,13 +8,21 @@ import datetime
 import os
 import shutil
 import tempfile
+from io import BytesIO
+from unittest.mock import MagicMock, patch
 
 import pytest
 from overture_osm.history.geometry import (
+    OSCData,
+    _get_all_cycles,
+    _merge_lines,
     all_dirty_relations,
+    all_dirty_ways,
     build_node_geometry,
     build_relations_geometry,
+    build_valid_ways_geometry,
     build_ways_geometry_from_linestring,
+    download_daily_osc_data,
     get_osc_day_sequence_number,
     make_valid_ways_geometry,
     merge_ways_into_multipolygon,
@@ -780,3 +788,206 @@ class TestAllDirtyRelations:
             f"Expected empty dirty set; got {ids!r}. Changes to subarea-only "
             "members must not trigger relation rebuilds."
         )
+
+
+class TestGeometryCoverageHelpers:
+    def test_all_dirty_ways_builds_view(self):
+        spark = MagicMock()
+        all_dirty_ways(
+            spark,
+            base_ways="base_ways",
+            new_or_property_updated_ways="updated_ways",
+            dirty_nodes="dirty_nodes",
+            result_view="dirty_ways",
+        )
+        sql = spark.sql.call_args.args[0]
+        assert "FROM updated_ways" in sql
+        assert "FROM base_ways" in sql
+        assert "JOIN dirty_nodes" in sql
+        spark.sql.return_value.createOrReplaceTempView.assert_called_once_with(
+            "dirty_ways"
+        )
+
+    def test_build_valid_ways_geometry_wires_helpers(self):
+        with (
+            patch(
+                "overture_osm.history.geometry.build_linestring_for_ways"
+            ) as build_lines,
+            patch(
+                "overture_osm.history.geometry.build_ways_geometry_from_linestring"
+            ) as build_polygons,
+            patch(
+                "overture_osm.history.geometry.make_valid_ways_geometry"
+            ) as make_valid,
+        ):
+            spark = MagicMock()
+            build_valid_ways_geometry(
+                spark,
+                ways_data="ways",
+                nodes_geometry="nodes",
+                result_view="valid_ways",
+            )
+
+        build_lines.assert_called_once_with(
+            spark,
+            ways_data="ways",
+            nodes_geometry="nodes",
+            result_view="valid_ways_linestrings",
+        )
+        build_polygons.assert_called_once_with(
+            spark,
+            ways_linestrings="valid_ways_linestrings",
+            result_view="valid_ways_raw",
+        )
+        make_valid.assert_called_once_with(
+            spark,
+            ways_geometry="valid_ways_raw",
+            result_view="valid_ways",
+        )
+
+    def test_get_all_cycles_finds_closed_cycle(self):
+        assert _get_all_cycles(["A", "B", "C", "A"]) == [["A", "B", "C", "A"]]
+
+    def test_merge_lines_rejects_non_multiline_and_open_lines(self):
+        assert _merge_lines("NOT A MULTILINESTRING") == []
+        assert _merge_lines("MULTILINESTRING ((0 0, 1 0, 1 1, 2 2))") == []
+
+    def test_merge_lines_builds_closed_polygons(self):
+        assert _merge_lines(
+            "MULTILINESTRING ((0 0, 1 0, 1 1, 0 0), (10 10, 11 10, 11 11, 10 10))"
+        ) == [
+            "POLYGON((0 0,1 0,1 1,0 0))",
+            "POLYGON((10 10,11 10,11 11,10 10))",
+        ]
+
+    def test_osc_data_url_and_state_branches(self):
+        with (
+            patch.object(
+                OSCData,
+                "_read_state",
+                return_value=(4210, "2024-03-23", 12, "2024-03-23"),
+            ),
+            patch.object(OSCData, "_read_osc_data"),
+        ):
+            osc = OSCData(frequency="day", sequence_number=4210)
+
+        assert osc.sequence_number == 4210
+        assert OSCData._build_state_url(
+            "https://planet.openstreetmap.org/replication",
+            "day",
+            4210,
+        ).endswith("/000/004/210.state.txt")
+        assert OSCData._build_osc_url(
+            "https://planet.openstreetmap.org/replication",
+            "day",
+            4210,
+        ).endswith("/000/004/210.osc.gz")
+
+    @patch("overture_osm.history.geometry.requests.get")
+    def test_read_state(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.text = (
+            "sequenceNumber=4210\ntimestamp=2024-03-23T12:30:00Z\n"
+        )
+
+        sequence, publish_date, publish_hour, data_date = OSCData._read_state(
+            "https://example.test/state.txt"
+        )
+
+        assert (sequence, publish_date, publish_hour, data_date) == (
+            4210,
+            "2024-03-23",
+            12,
+            "2024-03-23",
+        )
+
+    @patch("overture_osm.history.geometry.requests.get")
+    def test_read_state_rejects_http_error(self, mock_get):
+        mock_get.return_value.status_code = 503
+
+        with pytest.raises(Exception, match="Failed to read state"):
+            OSCData._read_state("https://example.test/state.txt")
+
+    def test_iterparse_xml_reads_node_way_relation(self, tmp_path):
+        xml_path = tmp_path / "changes.osc"
+        xml_path.write_text(
+            """<osmChange>
+              <create>
+                <node id="1" version="1" timestamp="2024-03-23T12:00:00Z"
+                      uid="10" user="mapper" changeset="100" lat="1.25" lon="2.5">
+                  <tag k="amenity" v="cafe"/>
+                </node>
+                <way id="2" version="1" timestamp="2024-03-23T12:01:00Z"
+                     uid="10" user="mapper" changeset="101">
+                  <nd ref="1"/>
+                </way>
+                <relation id="3" version="1"
+                          timestamp="2024-03-23T12:02:00Z"
+                          uid="10" user="mapper" changeset="102">
+                  <member type="way" ref="2" role="outer"/>
+                </relation>
+              </create>
+            </osmChange>""",
+            encoding="utf-8",
+        )
+        OSCData.data = {
+            "create": {"node": [], "way": [], "relation": []},
+            "modify": {"node": [], "way": [], "relation": []},
+            "delete": {"node": [], "way": [], "relation": []},
+        }
+
+        OSCData(file_path=str(xml_path))
+
+        assert OSCData.data["create"]["node"][0][0:3] == [
+            1,
+            1,
+            "2024-03-23T12:00:00Z",
+        ]
+        assert OSCData.data["create"]["way"][0][9] == [1]
+        assert OSCData.data["create"]["relation"][0][10] == [
+            {"type": "way", "ref": "2", "role": "outer"}
+        ]
+
+    @patch("overture_osm.history.geometry.GzipFile")
+    @patch("overture_osm.history.geometry.requests.get")
+    def test_read_osc_data_success_and_http_error(self, mock_get, mock_gzip):
+        osc = object.__new__(OSCData)
+        osc._iterparse_xml = MagicMock()
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.raw = BytesIO(b"gz")
+        mock_gzip.return_value = BytesIO(b"xml")
+
+        osc._read_osc_data(
+            "https://planet.openstreetmap.org/replication",
+            "day",
+            4210,
+        )
+
+        osc._iterparse_xml.assert_called_once()
+        mock_get.return_value.status_code = 404
+        with pytest.raises(Exception, match="Failed to read state"):
+            osc._read_osc_data(
+                "https://planet.openstreetmap.org/replication",
+                "day",
+                4210,
+            )
+
+    @patch("overture_osm.history.geometry.OSCData")
+    def test_download_daily_osc_data_writes_partitioned_views(self, mock_osc_data):
+        osc = mock_osc_data.return_value
+        osc.data_date = "2024-03-23"
+        osc.data = {
+            op: {osm_type: [] for osm_type in ("node", "way", "relation")}
+            for op in ("create", "modify", "delete")
+        }
+        spark = MagicMock()
+
+        download_daily_osc_data(
+            spark,
+            publish_date="2024-03-23",
+            target_path="s3a://bucket/osc",
+            include_ds_partition=False,
+        )
+
+        assert spark.createDataFrame.call_count == 9
+        assert spark.sql.call_count == 9

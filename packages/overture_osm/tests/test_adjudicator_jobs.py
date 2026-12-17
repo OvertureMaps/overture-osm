@@ -17,8 +17,10 @@ Scenario (reset ts T1, edit ts T2), state-flagged at the reset unless noted:
 """
 
 import pytest
+from unittest.mock import MagicMock, patch
 
 from overture_osm.adjudicator import (
+    OSMAdjudicator,
     OSMAdjudicatorFixContent,
     OSMAdjudicatorStateSeeds,
 )
@@ -190,3 +192,55 @@ def test_fix_content_job_writes_the_combined_ops(spark, inputs):
         == "adjudicator_fix_content"
     )
     assert ops["w7"]["violations_at_reset"][0]["violation_name"] == "building_huge"
+
+
+@patch("overture_osm.adjudicator._write_ops")
+@patch("overture_osm.adjudicator.run_base_ops")
+@patch("overture_osm.adjudicator.create_reset_geometry_view")
+@patch("overture_osm.adjudicator.create_iceberg_table")
+@patch("overture_osm.adjudicator.read_reset_snapshot")
+def test_base_adjudicator_job_execute_job(
+    mock_read_reset,
+    mock_create_table,
+    mock_create_view,
+    mock_run_base_ops,
+    mock_write_ops,
+):
+    params = {
+        "entity_violations_table": "iceberg_test.adjudicator.entity_violations",
+        "entity_fast_forward_table": "iceberg_test.adjudicator.entity_fast_forward",
+        "osm_in_overture_path": "s3a://bucket/today",
+        "critical_violations": "building_huge",
+        "sprint_reset_ds": "2026-08-02",
+        "today_ds": "2026-08-21",
+        "output_path": "s3a://bucket/base_ops",
+    }
+    job = OSMAdjudicator()
+    job.spark = MagicMock()
+    job.result = MagicMock()
+    job.result.params = params
+    job.apply_test_area_filter = MagicMock(side_effect=lambda df: df)
+
+    reset_df = MagicMock()
+    today_df = MagicMock()
+    result_df = MagicMock()
+    result_df.count.return_value = 2
+    mock_read_reset.return_value = reset_df
+    job.spark.read.parquet.return_value = today_df
+    mock_run_base_ops.return_value = result_df
+
+    job.execute_job()
+
+    assert mock_create_table.call_count == 2
+    reset_df.createOrReplaceTempView.assert_called_once_with("osm_geometry")
+    today_df.createOrReplaceTempView.assert_called_once_with("osm_in_overture_format")
+    mock_create_view.assert_called_once_with(job.spark)
+    mock_run_base_ops.assert_called_once_with(
+        job.spark,
+        params["entity_violations_table"],
+        params["entity_fast_forward_table"],
+        ["building_huge"],
+        "2026-08-02",
+        "2026-08-21",
+    )
+    mock_write_ops.assert_called_once_with(result_df, params["output_path"])
