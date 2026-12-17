@@ -217,6 +217,14 @@ class OSMHistoryOSC(SparkSedonaJob):
             WHERE latest_op = 'delete'
             """).createOrReplaceTempView("latest_deleted_relation_ids")
 
+        geometry.all_dirty_relations(
+            self.spark,
+            base_relations="base_relations",
+            new_or_property_updated_relations="diff_relation_create_or_modify",
+            dirty_ways="dirty_ways",
+            result_view="dirty_relations",
+        )
+
         self.spark.sql("""
             SELECT d.*
             FROM dirty_relations d
@@ -238,14 +246,6 @@ class OSMHistoryOSC(SparkSedonaJob):
             WHERE h.type = 'relation' AND h.is_last_visible
             """.format(history_table=history_table)
         ).createOrReplaceTempView("deleted_relations")
-
-        geometry.all_dirty_relations(
-            self.spark,
-            base_relations="base_relations",
-            new_or_property_updated_relations="diff_relation_create_or_modify",
-            dirty_ways="dirty_ways",
-            result_view="dirty_relations",
-        )
 
         geometry.build_relations_geometry(
             self.spark,
