@@ -166,6 +166,25 @@ class TestReadOsmSnapshot(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_osm_snapshot(_FakeSpark())
 
+    def test_empty_optional_paths_are_unset(self):
+        spark = _FakeSpark()
+        df = read_osm_snapshot(
+            spark,
+            history_table="",
+            input_path="s3a://bucket/geometry_daily/",
+            ds="",
+        )
+        self.assertEqual(df, "parquet:s3a://bucket/geometry_daily")
+
+    def test_empty_history_table_and_empty_input_path_are_unset(self):
+        with self.assertRaises(ValueError):
+            read_osm_snapshot(
+                _FakeSpark(),
+                history_table="",
+                input_path="",
+                ds="",
+            )
+
 
 class _FakeJob:
     def __init__(self, params):

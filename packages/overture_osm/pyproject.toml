@@ -1,7 +1,7 @@
 [project]
 name = "overture-osm"
 dynamic = ["version"]
-description = "Common OSM-to-Overture SQL helpers shared across theme packages"
+description = "Shared OSM history, geometry, and adjudication helpers for Overture packages"
 authors = [
     {name = "Overture Maps Foundation"}
 ]

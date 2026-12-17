@@ -22,6 +22,7 @@ flowchart LR
     BaseOps --> Fix[Fix content]
     Seeds --> Fix
     Fix --> Merge[Merge]
+    Baseline --> Merge
     Today --> Merge
     Merge --> Geo[GeoParquet]
     Merge --> Legacy[Parquet]

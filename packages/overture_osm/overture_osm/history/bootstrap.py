@@ -139,13 +139,13 @@ class OSMHistoryBootstrap(SparkSedonaJob):
         baseline = (
             datetime.strptime(planet_date, "%Y-%m-%d") - timedelta(days=1)
         ).strftime("%Y-%m-%d")
-        set_last_osc_date(self.spark, history_table, baseline)
-
         # Re-baseline the tags: pre-reset tags pin snapshots whose contents
         # no longer relate to their ds names, so drop them all before
         # tagging the fresh baseline.
         drop_all_history_tags(self.spark, history_table)
         tag_history_snapshot(self.spark, history_table, baseline)
+
+        set_last_osc_date(self.spark, history_table, baseline)
 
     def _apply_test_area_filter(self, source_view: str, test_area: str) -> str:
         """Restrict the planet to entities around a test area (dev/testing only).

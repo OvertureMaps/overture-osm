@@ -11,7 +11,6 @@ from overture_osm.adjudicator.core import (
     read_reset_snapshot,
     read_today_snapshot,
     _sql_name_list,
-    _sql_name_list,
 )
 from overture_osm.adjudicator.jobs import (
     OSMAdjudicator,
@@ -27,7 +26,6 @@ from overture_osm.adjudicator.policy import (
 from overture_osm.adjudicator.reset_copy_formats import ResetCopyFormats
 
 __all__ = [
-    "_sql_name_list",
     "_sql_name_list",
     "OPS_VERSION_FORMAT",
     "OSMAdjudicator",

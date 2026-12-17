@@ -31,3 +31,14 @@ def test_reset_copy_formats_writes_parquet_and_geoparquet(mock_expr):
     mock_expr.assert_called_once_with("ST_GeomFromWKB(geometry)")
     source.write.format.assert_any_call("parquet")
     source.write.format.assert_any_call("geoparquet")
+
+
+def test_reset_copy_formats_top_level_shim():
+    from overture_osm.adjudicator.reset_copy_formats import (
+        ResetCopyFormats as AdjudicatorResetCopyFormats,
+    )
+    from overture_osm.reset_copy_formats import (
+        ResetCopyFormats as CompatibilityResetCopyFormats,
+    )
+
+    assert CompatibilityResetCopyFormats is AdjudicatorResetCopyFormats

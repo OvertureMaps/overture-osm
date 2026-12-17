@@ -645,11 +645,6 @@ def get_osc_day_sequence_number(publish_date: str):
 
 # Define OSCData class to handle OpenStreetMap Change files
 class OSCData(object):
-    data = {
-        "create": {"node": [], "way": [], "relation": []},
-        "modify": {"node": [], "way": [], "relation": []},
-        "delete": {"node": [], "way": [], "relation": []},
-    }
     sequence_number, publish_date, publish_hour, data_date = None, None, None, None
 
     def __init__(

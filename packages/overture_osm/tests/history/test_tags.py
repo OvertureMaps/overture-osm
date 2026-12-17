@@ -27,6 +27,16 @@ def test_history_tag_name():
     assert history_tag_name("2025-06-15") == "ds-2025-06-15"
 
 
+def test_published_legacy_import_path():
+    from overture_osm.history_tags import (
+        HISTORY_TAG_PREFIX as LEGACY_HISTORY_TAG_PREFIX,
+    )
+    from overture_osm.history_tags import history_tag_name as legacy_history_tag_name
+
+    assert LEGACY_HISTORY_TAG_PREFIX == HISTORY_TAG_PREFIX
+    assert legacy_history_tag_name("2025-06-15") == history_tag_name("2025-06-15")
+
+
 @pytest.mark.parametrize(
     "ds",
     [

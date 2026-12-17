@@ -200,25 +200,44 @@ class OSMHistoryOSC(SparkSedonaJob):
             """).createOrReplaceTempView("last_visible_ways_geometry")
 
         self.spark.sql(f"""
-            SELECT DISTINCT id
-            FROM {osc_view}
-            WHERE type = 'relation' AND op = 'delete'
-            """).createOrReplaceTempView("osc_deleted_relation_ids")
-
-        self.spark.sql(f"""
-            SELECT r.id, r.version, r.timestamp, r.uid, r.user, r.changeset,
-                r.tags, r.lat, r.lon, r.refs, r.members, r.latest_ts
-            FROM {history_table} r
-            JOIN osc_deleted_relation_ids d ON r.id = d.id
-            WHERE r.type = 'relation' AND r.is_last_visible
-            """).createOrReplaceTempView("deleted_relations")
-
-        self.spark.sql(f"""
             SELECT id, version, timestamp, uid, user, changeset, tags,
                 lat, lon, refs, members, latest_ts
             FROM {history_table}
             WHERE type = 'relation' AND is_latest AND visible
             """).createOrReplaceTempView("base_relations")
+
+        self.spark.sql(f"""
+            SELECT id
+            FROM (
+                SELECT id, max_by(op, version) AS latest_op
+                FROM {osc_view}
+                WHERE type = 'relation'
+                GROUP BY id
+            )
+            WHERE latest_op = 'delete'
+            """).createOrReplaceTempView("latest_deleted_relation_ids")
+
+        self.spark.sql("""
+            SELECT d.*
+            FROM dirty_relations d
+            LEFT ANTI JOIN latest_deleted_relation_ids x ON d.id = x.id
+            """).createOrReplaceTempView("live_dirty_relations")
+
+        self.spark.sql(
+            """
+            SELECT d.id, d.version, d.timestamp, d.uid, d.user, d.changeset,
+                d.tags, d.lat, d.lon, d.refs, d.members, d.latest_ts
+            FROM diff_relation_create_or_modify d
+            JOIN latest_deleted_relation_ids x ON d.id = x.id
+            UNION ALL
+            SELECT h.id, h.version, h.timestamp, h.uid, h.user, h.changeset,
+                h.tags, h.lat, h.lon, h.refs, h.members, h.latest_ts
+            FROM {history_table} h
+            JOIN latest_deleted_relation_ids x ON h.id = x.id
+            LEFT ANTI JOIN diff_relation_create_or_modify d ON h.id = d.id
+            WHERE h.type = 'relation' AND h.is_last_visible
+            """.format(history_table=history_table)
+        ).createOrReplaceTempView("deleted_relations")
 
         geometry.all_dirty_relations(
             self.spark,
@@ -230,7 +249,7 @@ class OSMHistoryOSC(SparkSedonaJob):
 
         geometry.build_relations_geometry(
             self.spark,
-            relations_data="dirty_relations",
+            relations_data="live_dirty_relations",
             member_ways_geometry="alive_ways_geometry",
             result_view="updated_relations_with_geometry",
         )

@@ -125,6 +125,39 @@ class TestOSMHistoryBootstrap:
             job.spark, "cat.osm.planet_history", "2025-06-01"
         )
 
+    def test_tags_and_drops_tags_before_stamping_watermark(self):
+        params = {
+            "history_parquet_path": "s3a://bucket/history/data",
+            "history_table": "cat.osm.planet_history",
+            "planet_date": "2025-06-02",
+        }
+        job = self._make_job(params)
+        events = []
+
+        with (
+            patch("overture_osm.history.bootstrap.unset_last_osc_date"),
+            patch("overture_osm.history.bootstrap.create_iceberg_table"),
+            patch("overture_osm.history.core.create_history_rows_view"),
+            patch(
+                "overture_osm.history.bootstrap.drop_all_history_tags",
+                side_effect=lambda *args: events.append("drop_tags"),
+            ),
+            patch(
+                "overture_osm.history.bootstrap.tag_history_snapshot",
+                side_effect=lambda *args: events.append("tag"),
+            ),
+            patch(
+                "overture_osm.history.bootstrap.set_last_osc_date",
+                side_effect=lambda *args: events.append("set_watermark"),
+            ),
+            patch("overture_osm.history.geometry.build_node_geometry"),
+            patch("overture_osm.history.geometry.build_valid_ways_geometry"),
+            patch("overture_osm.history.geometry.build_relations_geometry"),
+        ):
+            job.execute_job()
+
+        assert events == ["drop_tags", "tag", "set_watermark"]
+
     def _run_bootstrap(self, params):
         job = self._make_job(params)
         history_rows_patch = patch("overture_osm.history.core.create_history_rows_view")
@@ -297,17 +330,172 @@ class TestOSMHistoryOSC:
         ]
         assert not any(v.startswith("area_") for v in views)
 
+    def test_deleted_relation_merge_source_has_one_row_per_id(
+        self, spark, iceberg_catalog, tmp_path
+    ):
+        import datetime
+
+        import pyspark.sql.functions as F
+
+        from overture_osm.history.core import HISTORY_TABLE_COLUMNS
+        from overture_osm.history.osc import OSMHistoryOSC
+        from overture_spark.iceberg.tables import create_iceberg_table
+
+        ts = datetime.datetime(2024, 1, 1)
+        table = f"{iceberg_catalog}.osm.deleted_relation_merge"
+        spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {iceberg_catalog}.osm")
+        spark.sql(f"DROP TABLE IF EXISTS {table}")
+        create_iceberg_table(spark, table, "osm_history")
+
+        history_schema = (
+            "id bigint, type string, version int, visible boolean, "
+            "`timestamp` timestamp, changeset bigint, uid bigint, "
+            "`user` string, tags map<string,string>, lat double, lon double, "
+            "refs array<bigint>, "
+            "members array<struct<type:string,ref:bigint,role:string>>, "
+            "is_latest boolean, is_last_visible boolean, "
+            "latest_ts timestamp, wkt string"
+        )
+        relation_members = [("way", 20, "outer")]
+        history_rows = [
+            (
+                10,
+                "relation",
+                1,
+                True,
+                ts,
+                100,
+                7,
+                "mapper",
+                {"type": "multipolygon"},
+                None,
+                None,
+                None,
+                relation_members,
+                True,
+                True,
+                ts,
+                None,
+            ),
+            (
+                20,
+                "way",
+                1,
+                True,
+                ts,
+                101,
+                7,
+                "mapper",
+                {"building": "yes"},
+                None,
+                None,
+                [100, 101],
+                None,
+                True,
+                True,
+                ts,
+                "LINESTRING(0 0, 1 1)",
+            ),
+        ]
+        (
+            spark.createDataFrame(history_rows, history_schema)
+            .withColumn(
+                "geometry",
+                F.expr(
+                    "CASE WHEN wkt IS NULL THEN CAST(NULL AS BINARY) "
+                    "ELSE ST_AsBinary(ST_GeomFromWKT(wkt)) END"
+                ),
+            )
+            .drop("wkt")
+            .select(*HISTORY_TABLE_COLUMNS)
+            .writeTo(table)
+            .append()
+        )
+
+        osc_path = str(tmp_path / "deleted_relation_osc")
+        osc_schema = (
+            "id bigint, type string, op string, version bigint, "
+            "`timestamp` timestamp, uid bigint, `user` string, "
+            "changeset bigint, tags map<string,string>, lat double, lon double, "
+            "refs array<bigint>, "
+            "members array<struct<type:string,ref:bigint,role:string>>, "
+            "latest_ts timestamp"
+        )
+        osc_rows = [
+            (
+                10,
+                "relation",
+                "delete",
+                2,
+                datetime.datetime(2024, 1, 2),
+                7,
+                "mapper",
+                102,
+                {"type": "multipolygon"},
+                None,
+                None,
+                None,
+                relation_members,
+                datetime.datetime(2024, 1, 2),
+            ),
+            (
+                20,
+                "way",
+                "modify",
+                2,
+                datetime.datetime(2024, 1, 2),
+                7,
+                "mapper",
+                103,
+                {"building": "yes"},
+                None,
+                None,
+                [100, 101],
+                None,
+                datetime.datetime(2024, 1, 2),
+            ),
+        ]
+        spark.createDataFrame(osc_rows, osc_schema).write.parquet(osc_path)
+
+        job = OSMHistoryOSC()
+        job.spark = spark
+        job._merge_osc_day(
+            table,
+            {"date": "2024-01-02", "uri": osc_path},
+            "",
+        )
+
+        relation_count = spark.sql(
+            f"SELECT COUNT(*) AS n FROM {table} WHERE type = 'relation' AND id = 10"
+        ).collect()[0]["n"]
+        delete_row = spark.sql(
+            f"SELECT visible, is_latest, is_last_visible "
+            f"FROM {table} "
+            "WHERE type = 'relation' AND id = 10 AND version = 2"
+        ).collect()[0]
+        geometry_source_count = spark.sql(
+            "SELECT COUNT(*) AS n FROM relation_geometries WHERE id = 10"
+        ).collect()[0]["n"]
+
+        assert relation_count == 2
+        assert delete_row["visible"] is False
+        assert delete_row["is_latest"] is True
+        assert delete_row["is_last_visible"] is False
+        assert geometry_source_count == 1
+        spark.sql(f"DROP TABLE IF EXISTS {table}")
+
     def test_deleted_relations_use_last_visible_member_ways(self):
         job, mocks = self._run()
 
         sql_calls = [c.args[0] for c in job.spark.sql.call_args_list]
         assert any("WHERE type = 'way' AND is_last_visible" in sql for sql in sql_calls)
         assert any(
-            "WHERE type = 'relation' AND op = 'delete'" in sql for sql in sql_calls
+            "max_by(op, version) AS latest_op" in sql
+            and "WHERE latest_op = 'delete'" in sql
+            for sql in sql_calls
         )
         assert any(
-            "r.is_last_visible" in sql and "osc_deleted_relation_ids" in sql
-            for sql in sql_calls
+            "LEFT ANTI JOIN latest_deleted_relation_ids" in sql for sql in sql_calls
         )
         assert any(
             "FROM updated_relations_with_geometry" in sql
@@ -643,7 +831,7 @@ class TestOSMHistoryOSC:
             [
                 call(
                     job.spark,
-                    relations_data="dirty_relations",
+                    relations_data="live_dirty_relations",
                     member_ways_geometry="alive_ways_geometry",
                     result_view="updated_relations_with_geometry",
                 ),

@@ -541,10 +541,13 @@ def read_osm_snapshot(
     ds: str | None = None,
 ):
     """Load the OSM snapshot as of a day as a DataFrame."""
+    history_table = history_table or None
+    input_path = input_path or None
+    ds = ds or None
     if history_table is not None and input_path is not None:
         raise ValueError("Pass either history_table or input_path, not both.")
     if history_table is not None:
-        if ds is None or ds == "":
+        if ds is None:
             raise ValueError("ds is required when reading from history_table.")
         return osm_snapshot_from_history(read_history_at_tag(spark, history_table, ds))
     if input_path is not None:
