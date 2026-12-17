@@ -194,11 +194,11 @@ def test_fix_content_job_writes_the_combined_ops(spark, inputs):
     assert ops["w7"]["violations_at_reset"][0]["violation_name"] == "building_huge"
 
 
-@patch("overture_osm.adjudicator._write_ops")
-@patch("overture_osm.adjudicator.run_base_ops")
-@patch("overture_osm.adjudicator.create_reset_geometry_view")
-@patch("overture_osm.adjudicator.create_iceberg_table")
-@patch("overture_osm.adjudicator.read_reset_snapshot")
+@patch("overture_osm.adjudicator.jobs._write_ops")
+@patch("overture_osm.adjudicator.jobs.run_base_ops")
+@patch("overture_osm.adjudicator.jobs.create_reset_geometry_view")
+@patch("overture_osm.adjudicator.jobs.create_iceberg_table")
+@patch("overture_osm.adjudicator.jobs.read_reset_snapshot")
 def test_base_adjudicator_job_execute_job(
     mock_read_reset,
     mock_create_table,

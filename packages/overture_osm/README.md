@@ -11,11 +11,12 @@ Shared by `overture_base`, `overture_buildings`, and other theme packages that p
 
 - `overture_osm.osm_common`: functions that return SparkSQL strings for OSM-to-Overture conversion (names, heights, surfaces, elevation, sources, bbox, lifecycle-prefix deletion checks) and `OvertureNameSpace`, the UUID v3 namespaces per theme. It uses `overture-core`'s `strings_sql` and `uuids_sql`, and re-exports `bbox_from_geometry_sql` from `overture-spark`.
 - `overture_osm.name_vandalism`: the Bedrock prompts (`SYSTEM_PROMPT`, `LANGUAGE_DETECTION_PROMPT`) and the Athena/Trino SQL builders (`get_raw_inference_cte`, `get_json_parse_expression`, `get_language_detection_ctes`) the name vandalism check DAG runs. The strings are pinned byte for byte by tests, so any edit is a deliberate change. Table names, S3 paths, thresholds and task functions stay in the DAG.
-- `overture_osm.history_tags`: `HISTORY_TAG_PREFIX` and `history_tag_name(ds)`, the `ds-YYYY-MM-DD` tag name for the OSM history Iceberg table state through an OSC day. `history_tag_name` raises `ValueError` unless `ds` is a zero-padded calendar date. Standard library only.
+- `overture_osm.history.tags`: `HISTORY_TAG_PREFIX` and `history_tag_name(ds)`, the `ds-YYYY-MM-DD` tag name for the OSM history Iceberg table state through an OSC day. `history_tag_name` raises `ValueError` unless `ds` is a zero-padded calendar date. Standard library only.
 - `overture_osm.pbf_to_parquet`: `PbfToParquetJob`, a `runner-python` job that converts an OSM PBF file on S3 to parquet on S3. It replaces `containers/pbf-to-parquet/run.sh` in `tf-data-platform`. Standard library only.
 - `overture_osm.history.core` and `overture_osm.history.geometry`: OSM history table, snapshot, merge, and geometry helpers.
 - `overture_osm.history.bootstrap`, `overture_osm.history.osc`, `overture_osm.history.export`, `overture_osm.history.fix_way_geometry`, and `overture_osm.history.osc_collect`: Spark job entry points for history bootstrap, OSC merge, snapshot export, way-geometry repair, and OSC collection.
-- `overture_osm.adjudicator` and `overture_osm.reset_copy_formats`: adjudicator policy and Spark jobs, and reset-copy output format support.
+- `overture_osm.adjudicator.core`, `overture_osm.adjudicator.policy`, `overture_osm.adjudicator.jobs`, and `overture_osm.adjudicator.merge`: adjudication snapshot helpers, policy queries, Spark jobs, and output merge.
+- `overture_osm.adjudicator.reset_copy_formats` and `overture_osm.reset_copy_formats`: reset-copy output format support.
 
 
 ## PbfToParquetJob

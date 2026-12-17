@@ -1,9 +1,9 @@
 from unittest.mock import MagicMock, patch
 
-from overture_osm.reset_copy_formats import ResetCopyFormats
+from overture_osm.adjudicator.reset_copy_formats import ResetCopyFormats
 
 
-@patch("overture_osm.reset_copy_formats.F.expr")
+@patch("overture_osm.adjudicator.reset_copy_formats.F.expr")
 def test_reset_copy_formats_writes_parquet_and_geoparquet(mock_expr):
     mock_expr.side_effect = lambda expression: expression
     job = ResetCopyFormats()
