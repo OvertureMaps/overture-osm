@@ -70,7 +70,7 @@ jobs:
               fs.existsSync(path.join('packages', name, 'tests'));
 
             const candidates =
-              context.eventName === 'workflow_dispatch' || process.env.ALL_PACKAGES === 'true'
+              context.eventName !== 'push' || process.env.ALL_PACKAGES === 'true'
                 ? fs.readdirSync('packages', { withFileTypes: true })
                     .filter((entry) => entry.isDirectory())
                     .map((entry) => entry.name)
