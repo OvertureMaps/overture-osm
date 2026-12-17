@@ -296,7 +296,6 @@ class TestOSMHistoryOSC:
             for c in job.spark.sql.return_value.createOrReplaceTempView.call_args_list
         ]
         assert not any(v.startswith("area_") for v in views)
-        assert not job.spark.sql.return_value.localCheckpoint.called
 
     def test_deleted_relations_use_last_visible_member_ways(self):
         job, mocks = self._run()
@@ -589,7 +588,7 @@ class TestOSMHistoryOSC:
         ]
         assert geometry_calls == [
             ("way", "dirty_ways_geometry"),
-            ("relation", "updated_relations_with_geometry"),
+            ("relation", "relation_geometries"),
         ]
 
     def test_base_views_read_from_history_table(self):
@@ -639,11 +638,22 @@ class TestOSMHistoryOSC:
             dirty_ways="dirty_ways",
             result_view="dirty_relations",
         )
-        mocks["relations_geometry"].assert_called_once_with(
-            job.spark,
-            relations_data="dirty_relations",
-            member_ways_geometry="alive_ways_geometry",
-            result_view="updated_relations_with_geometry",
+        assert mocks["relations_geometry"].call_count == 2
+        mocks["relations_geometry"].assert_has_calls(
+            [
+                call(
+                    job.spark,
+                    relations_data="dirty_relations",
+                    member_ways_geometry="alive_ways_geometry",
+                    result_view="updated_relations_with_geometry",
+                ),
+                call(
+                    job.spark,
+                    relations_data="deleted_relations",
+                    member_ways_geometry="last_visible_ways_geometry",
+                    result_view="deleted_relations_with_geometry",
+                ),
+            ]
         )
 
 
