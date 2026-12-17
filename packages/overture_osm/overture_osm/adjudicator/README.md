@@ -8,16 +8,6 @@ It does not own GERS registry generation or validation.
 
 ## Stages
 
-- `core.py` normalizes baseline and today's geometry snapshots and holds shared
-  violation-name, fast-forward, and SQL view helpers.
-- `policy.py` computes base operations, state-stage seeds, and one-hop fix
-  content.
-- `jobs.py` provides Spark job entry points for the base pass, state seeds,
-  and fix-content pass.
-- `merge.py` combines stage outputs and writes the baseline/current merge.
-- `reset_copy_formats.py` writes staging data directly to both output formats
-  when adjudication is skipped.
-
 ```mermaid
 flowchart LR
     Baseline[Baseline snapshot] --> Base[Base policy]
@@ -39,6 +29,16 @@ flowchart LR
     Reset[Reset/copy bypass] --> Geo
     Reset --> Legacy
 ```
+
+- `core.py` normalizes baseline and today's geometry snapshots and holds shared
+  violation-name, fast-forward, and SQL view helpers.
+- `policy.py` computes base operations, state-stage seeds, and one-hop fix
+  content.
+- `jobs.py` provides Spark job entry points for the base pass, state seeds,
+  and fix-content pass.
+- `merge.py` combines stage outputs and writes the baseline/current merge.
+- `reset_copy_formats.py` writes staging data directly to both output formats
+  when adjudication is skipped.
 
 ## Operation policy
 
