@@ -4,11 +4,11 @@ from datetime import datetime
 
 import pytest
 
-from overture_osm.history_tags import HISTORY_TAG_PREFIX, history_tag_name
+from overture_osm.history.tags import HISTORY_TAG_PREFIX, history_tag_name
 
 
 def _legacy_history_tag_name(ds: str) -> str:
-    """Verbatim copy of omf.utilities.osm_history.history_tag_name (tf-data-platform dev)."""
+    """Reproduce the legacy tag naming behavior for comparison."""
 
     def _validate_ds(ds: str) -> str:
         parsed = datetime.strptime(ds, "%Y-%m-%d")
