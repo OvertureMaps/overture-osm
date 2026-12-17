@@ -17,7 +17,7 @@ Shared by `overture_base`, `overture_buildings`, and other theme packages that p
 - `overture_osm.history.core` and `overture_osm.history.geometry`: OSM history table, snapshot, merge, and geometry helpers.
 - `overture_osm.history.bootstrap`, `overture_osm.history.osc`, `overture_osm.history.export`, `overture_osm.history.fix_way_geometry`, and `overture_osm.history.osc_collect`: Spark job entry points for history bootstrap, OSC merge, snapshot export, way-geometry repair, and OSC collection.
 - `overture_osm.adjudicator.core`, `overture_osm.adjudicator.policy`, `overture_osm.adjudicator.jobs`, and `overture_osm.adjudicator.merge`: adjudication snapshot helpers, policy queries, Spark jobs, and output merge.
-- `overture_osm.adjudicator.reset_copy_formats` and `overture_osm.reset_copy_formats`: reset-copy output format support.
+- `overture_osm.adjudicator.reset_copy_formats`: reset-copy output format support.
 
 
 ## PbfToParquetJob
