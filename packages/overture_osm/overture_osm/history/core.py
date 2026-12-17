@@ -405,6 +405,24 @@ def tag_history_snapshot(
     ).collect()
 
 
+def history_tag_exists(spark, table_name: str, ds: str) -> bool:
+    """Return whether the table already has the tag for an OSC day."""
+    tag_name = history_tag_name(ds)
+    refs = spark.sql(f"SELECT name FROM {table_name}.refs WHERE type = 'TAG'").collect()
+    return any(row["name"] == tag_name for row in refs)
+
+
+def tag_history_snapshot_if_missing(
+    spark,
+    table_name: str,
+    ds: str,
+    retain_days: int = HISTORY_TAG_RETAIN_DAYS,
+) -> None:
+    """Create a daily tag only when it does not already exist."""
+    if not history_tag_exists(spark, table_name, ds):
+        tag_history_snapshot(spark, table_name, ds, retain_days)
+
+
 def drop_all_history_tags(spark, table_name: str):
     """Drop every tag on the history table.
 
@@ -441,6 +459,14 @@ def set_last_osc_date(spark, table_name, last_osc_date: str):
     spark.sql(
         f"ALTER TABLE {table_name} SET TBLPROPERTIES "
         f"('{LAST_OSC_DATE_PROPERTY}' = '{last_osc_date}')"
+    ).collect()
+
+
+def unset_last_osc_date(spark, table_name: str) -> None:
+    """Remove the OSC watermark before replacing a history table."""
+    spark.sql(
+        f"ALTER TABLE {table_name} UNSET TBLPROPERTIES IF EXISTS "
+        f"('{LAST_OSC_DATE_PROPERTY}')"
     ).collect()
 
 
@@ -515,13 +541,13 @@ def read_osm_snapshot(
     ds: str | None = None,
 ):
     """Load the OSM snapshot as of a day as a DataFrame."""
-    if history_table and input_path:
+    if history_table is not None and input_path is not None:
         raise ValueError("Pass either history_table or input_path, not both.")
-    if history_table:
-        if not ds:
+    if history_table is not None:
+        if ds is None or ds == "":
             raise ValueError("ds is required when reading from history_table.")
         return osm_snapshot_from_history(read_history_at_tag(spark, history_table, ds))
-    if input_path:
+    if input_path is not None:
         return spark.read.parquet(input_path.rstrip("/"))
     raise ValueError("One of history_table (with ds) or input_path is required.")
 

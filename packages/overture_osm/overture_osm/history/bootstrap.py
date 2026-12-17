@@ -5,12 +5,14 @@ from datetime import datetime, timedelta
 from overture_spark.test_area import area_point_predicate_sql
 from overture_spark.job import SparkSedonaJob
 from overture_spark.iceberg.tables import create_iceberg_table
+from typing_extensions import override
 
 from overture_osm.history import core, geometry
 from overture_osm.history.core import (
     drop_all_history_tags,
     set_last_osc_date,
     tag_history_snapshot,
+    unset_last_osc_date,
 )
 
 
@@ -42,6 +44,7 @@ class OSMHistoryBootstrap(SparkSedonaJob):
             unset for the full planet.
     """
 
+    @override
     def execute_job(self):
         history_parquet_path = self.get_param("history_parquet_path")
         history_table = self.get_param("history_table")
@@ -49,6 +52,7 @@ class OSMHistoryBootstrap(SparkSedonaJob):
         test_area = self.get_test_area_param()
 
         create_iceberg_table(self.spark, history_table, "osm_history")
+        unset_last_osc_date(self.spark, history_table)
 
         self.spark.read.parquet(history_parquet_path).createOrReplaceTempView(
             "v_history"
@@ -240,7 +244,7 @@ class OSMHistoryBootstrap(SparkSedonaJob):
     ) -> str:
         """Render the history-table column list (in table order) for one type."""
         overrides = {"geometry": geometry}
-        if latest_ts:
+        if latest_ts is not None:
             overrides["latest_ts"] = latest_ts
         columns = []
         for column in core.HISTORY_TABLE_COLUMNS:

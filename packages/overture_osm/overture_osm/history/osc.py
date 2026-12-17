@@ -5,12 +5,14 @@ import json
 from overture_spark.test_area import area_point_predicate_sql
 from overture_spark.job import SparkSedonaJob
 from overture_spark.iceberg.tables import create_iceberg_table
+from typing_extensions import override
 
 from overture_osm.history import core, geometry
 from overture_osm.history.core import (
     get_last_osc_date,
     set_last_osc_date,
     tag_history_snapshot,
+    tag_history_snapshot_if_missing,
 )
 
 OSC_TEMP_VIEW = "osc_raw"
@@ -68,6 +70,7 @@ class OSMHistoryOSC(SparkSedonaJob):
             the full planet.
     """
 
+    @override
     def execute_job(self):
         osc_bundles_json = self.get_param("osc_bundles")
         history_table = self.get_param("history_table")
@@ -80,13 +83,12 @@ class OSMHistoryOSC(SparkSedonaJob):
         to_apply = core.select_osc_bundles_to_apply(bundles, last_applied)
         if not to_apply:
             print(f"History table already at {last_applied}; nothing to merge.")
-            # Re-assert the watermark day's tag (CREATE OR REPLACE is
-            # idempotent). The merge path tags before it stamps, but the
-            # bootstrap stamps before it tags, so this heals a baseline tag
-            # a reset did not get to write, or one dropped out of band.
+            # The merge path tags before it stamps, but the bootstrap stamps
+            # before it tags, so heal a missing baseline tag without replacing
+            # an existing tag and overwriting a repair snapshot.
             # select_osc_bundles_to_apply raises when the watermark is unset.
             assert last_applied is not None
-            tag_history_snapshot(self.spark, history_table, last_applied)
+            tag_history_snapshot_if_missing(self.spark, history_table, last_applied)
             return
 
         print(
@@ -192,6 +194,26 @@ class OSMHistoryOSC(SparkSedonaJob):
             """).createOrReplaceTempView("alive_ways_geometry")
 
         self.spark.sql(f"""
+            SELECT id, latest_ts, ST_GeomFromWKB(geometry) AS geom
+            FROM {history_table}
+            WHERE type = 'way' AND is_last_visible AND geometry IS NOT NULL
+            """).createOrReplaceTempView("last_visible_ways_geometry")
+
+        self.spark.sql(f"""
+            SELECT DISTINCT id
+            FROM {osc_view}
+            WHERE type = 'relation' AND op = 'delete'
+            """).createOrReplaceTempView("osc_deleted_relation_ids")
+
+        self.spark.sql(f"""
+            SELECT r.id, r.version, r.timestamp, r.uid, r.user, r.changeset,
+                r.tags, r.lat, r.lon, r.refs, r.members, r.latest_ts
+            FROM {history_table} r
+            JOIN osc_deleted_relation_ids d ON r.id = d.id
+            WHERE r.type = 'relation' AND r.is_last_visible
+            """).createOrReplaceTempView("deleted_relations")
+
+        self.spark.sql(f"""
             SELECT id, version, timestamp, uid, user, changeset, tags,
                 lat, lon, refs, members, latest_ts
             FROM {history_table}
@@ -213,11 +235,28 @@ class OSMHistoryOSC(SparkSedonaJob):
             result_view="updated_relations_with_geometry",
         )
 
+        geometry.build_relations_geometry(
+            self.spark,
+            relations_data="deleted_relations",
+            member_ways_geometry="last_visible_ways_geometry",
+            result_view="deleted_relations_with_geometry",
+        )
+
+        self.spark.sql("""
+            SELECT id, latest_ts, geom
+            FROM updated_relations_with_geometry
+            UNION ALL
+            SELECT id, latest_ts, geom
+            FROM deleted_relations_with_geometry
+            """).localCheckpoint(eager=True).createOrReplaceTempView(
+            "relation_geometries"
+        )
+
         self._merge_type_into_history(history_table, "relation")
         core.merge_update_geometry(
             self.spark,
             history_table=history_table,
-            geometry_view="updated_relations_with_geometry",
+            geometry_view="relation_geometries",
             osm_type="relation",
         )
 

@@ -216,7 +216,8 @@ def test_base_adjudicator_job_execute_job(
         "output_path": "s3a://bucket/base_ops",
     }
     job = OSMAdjudicator()
-    job.spark = MagicMock()
+    spark = MagicMock()
+    job.spark = spark
     job.result = MagicMock()
     job.result.params = params
     job.apply_test_area_filter = MagicMock(side_effect=lambda df: df)
@@ -226,7 +227,7 @@ def test_base_adjudicator_job_execute_job(
     result_df = MagicMock()
     result_df.count.return_value = 2
     mock_read_reset.return_value = reset_df
-    job.spark.read.parquet.return_value = today_df
+    spark.read.parquet.return_value = today_df
     mock_run_base_ops.return_value = result_df
 
     job.execute_job()

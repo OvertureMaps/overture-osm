@@ -4,6 +4,7 @@ import datetime
 
 import pytest
 from pyspark.sql import functions as F
+from typing_extensions import override
 
 from overture_osm.history.fix_way_geometry import OSMHistoryFixWayGeometry
 from overture_osm.history.core import (
@@ -182,6 +183,7 @@ def test_dry_run_writes_nothing(spark, history_table):
     class Logged(OSMHistoryFixWayGeometry):
         messages = []
 
+        @override
         def log(self, message):
             super().log(message)
             self.messages.append(message)
@@ -212,6 +214,7 @@ def test_no_commit_when_nothing_is_invalid(spark, history_table):
 def test_commit_during_repair_fails_without_publishing(spark, history_table):
     class ConcurrentEdit(OSMHistoryFixWayGeometry):
         # Simulates a daily merge rewriting way 1 between the scan and the MERGE.
+        @override
         def log(self, message):
             super().log(message)
             if message.startswith("Invalid way geometries found"):

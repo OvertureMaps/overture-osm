@@ -12,6 +12,7 @@ import pytest
 
 import pyspark.sql.functions as F
 from overture_spark.job import SparkSedonaJob
+from typing_extensions import override
 
 from overture_osm.history.core import (
     HISTORY_TAG_PREFIX,
@@ -290,6 +291,7 @@ class TestOsmSnapshotProjectionOnSpark:
         )
 
         class JobTest(SparkSedonaJob):
+            @override
             def execute_job(self):
                 # The SparkSession is shared across tests; restore confs on exit.
                 saved = {k: self.spark.conf.get(k, None) for k in ansi_confs}

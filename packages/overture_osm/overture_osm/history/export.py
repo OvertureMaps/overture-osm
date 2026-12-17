@@ -2,6 +2,7 @@
 
 from overture_spark.job import SparkSedonaJob
 from overture_spark.test_area import area_point_predicate_sql
+from typing_extensions import override
 
 from overture_osm.history import geometry
 from overture_osm.history.core import geometry_in_test_area_sql, history_as_of
@@ -38,6 +39,7 @@ class OSMHistoryExport(SparkSedonaJob):
             the planet. Leave unset for the full planet.
     """
 
+    @override
     def execute_job(self):
         history_table = self.get_param("history_table")
         ds = self.get_param("ds")

@@ -927,26 +927,50 @@ class TestGeometryCoverageHelpers:
                   <member type="way" ref="2" role="outer"/>
                 </relation>
               </create>
+              <delete>
+                <node id="4" version="2"
+                      timestamp="2024-03-23T12:03:00Z"
+                      uid="10" user="mapper" changeset="103"/>
+              </delete>
             </osmChange>""",
             encoding="utf-8",
         )
-        OSCData.data = {
-            "create": {"node": [], "way": [], "relation": []},
-            "modify": {"node": [], "way": [], "relation": []},
-            "delete": {"node": [], "way": [], "relation": []},
-        }
+        osc = OSCData(file_path=str(xml_path))
 
-        OSCData(file_path=str(xml_path))
-
-        assert OSCData.data["create"]["node"][0][0:3] == [
+        assert osc.data["create"]["node"][0][0:3] == [
             1,
             1,
             "2024-03-23T12:00:00Z",
         ]
-        assert OSCData.data["create"]["way"][0][9] == [1]
-        assert OSCData.data["create"]["relation"][0][10] == [
+        assert osc.data["create"]["way"][0][9] == [1]
+        assert osc.data["create"]["relation"][0][10] == [
             {"type": "way", "ref": "2", "role": "outer"}
         ]
+        deleted_node = osc.data["delete"]["node"][0]
+        assert deleted_node[7] is None
+        assert deleted_node[8] is None
+
+    def test_osc_data_instances_keep_separate_rows(self, tmp_path):
+        first_path = tmp_path / "first.osc"
+        second_path = tmp_path / "second.osc"
+        first_path.write_text(
+            '<osmChange><create><node id="1" version="1" '
+            'timestamp="2024-03-23T12:00:00Z" uid="10" user="mapper" '
+            'changeset="100" lat="1" lon="2"/></create></osmChange>',
+            encoding="utf-8",
+        )
+        second_path.write_text(
+            '<osmChange><create><node id="2" version="1" '
+            'timestamp="2024-03-23T12:01:00Z" uid="11" user="other" '
+            'changeset="101" lat="3" lon="4"/></create></osmChange>',
+            encoding="utf-8",
+        )
+
+        first = OSCData(file_path=str(first_path))
+        second = OSCData(file_path=str(second_path))
+
+        assert [row[0] for row in first.data["create"]["node"]] == [1]
+        assert [row[0] for row in second.data["create"]["node"]] == [2]
 
     @patch("overture_osm.history.geometry.GzipFile")
     @patch("overture_osm.history.geometry.requests.get")

@@ -19,12 +19,15 @@ from overture_osm.history.core import (
     dedup_osc_versions,
     drop_all_history_tags,
     get_last_osc_date,
+    history_tag_exists,
     merge_append_versions,
     merge_demote_flags,
     merge_update_geometry,
     select_osc_bundles_to_apply,
     set_last_osc_date,
     tag_history_snapshot,
+    tag_history_snapshot_if_missing,
+    unset_last_osc_date,
 )
 
 
@@ -418,6 +421,47 @@ class TestTagHelpers:
         with pytest.raises(ValueError):
             set_last_osc_date(spark, "cat.osm.planet_history", "2025-02-30")
         spark.sql.assert_not_called()
+
+    def test_unset_last_osc_date(self):
+        spark = MagicMock()
+        unset_last_osc_date(spark, "cat.osm.planet_history")
+
+        sql = spark.sql.call_args.args[0]
+        assert "UNSET TBLPROPERTIES IF EXISTS" in sql
+        assert "overture.osm.last_osc_date" in sql
+
+    def test_history_tag_exists(self):
+        spark = MagicMock()
+        spark.sql.return_value.collect.return_value = [{"name": "ds-2025-06-15"}]
+
+        assert history_tag_exists(spark, "cat.osm.planet_history", "2025-06-15")
+        assert not history_tag_exists(spark, "cat.osm.planet_history", "2025-06-16")
+
+    def test_tag_history_snapshot_if_missing(self):
+        spark = MagicMock()
+        spark.sql.return_value.collect.return_value = [{"name": "ds-2025-06-15"}]
+
+        tag_history_snapshot_if_missing(spark, "cat.osm.planet_history", "2025-06-15")
+
+        spark.sql.assert_called_once()
+
+    def test_tag_history_snapshot_if_missing_creates_missing_tag(self):
+        spark = MagicMock()
+        spark.sql.return_value.collect.return_value = []
+
+        from unittest.mock import patch
+
+        with patch("overture_osm.history.core.tag_history_snapshot") as mock_tag:
+            tag_history_snapshot_if_missing(
+                spark, "cat.osm.planet_history", "2025-06-16"
+            )
+
+        mock_tag.assert_called_once_with(
+            spark,
+            "cat.osm.planet_history",
+            "2025-06-16",
+            30,
+        )
 
 
 class TestSelectOscBundlesToApply:

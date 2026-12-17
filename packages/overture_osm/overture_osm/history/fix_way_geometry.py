@@ -2,6 +2,7 @@
 
 import pyspark.sql.functions as F
 from overture_spark.job import SparkSedonaJob
+from typing_extensions import override
 
 from overture_osm.history import geometry
 from overture_osm.history.geometry import WAY_GEOMETRY_MAKE_VALID_SQL
@@ -34,6 +35,7 @@ class OSMHistoryFixWayGeometry(SparkSedonaJob):
         dry_run: When true, only report what would be repaired.
     """
 
+    @override
     def execute_job(self):
         history_table = self.get_param("history_table")
         dry_run = self.get_bool_param("dry_run", False)

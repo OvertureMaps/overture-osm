@@ -51,12 +51,17 @@ class TestOSMHistoryBootstrap:
         }
         job = self._make_job(params)
 
-        job.execute_job()
+        with patch("overture_osm.history.bootstrap.unset_last_osc_date") as mock_unset:
+            job.execute_job()
 
         mock_create_table.assert_called_once_with(
             job.spark,
             "cat.osm.planet_history",
             "osm_history",
+        )
+        mock_unset.assert_called_once_with(
+            job.spark,
+            "cat.osm.planet_history",
         )
         job.spark.read.parquet.assert_called_once_with("s3a://bucket/history/data")
 
@@ -124,6 +129,7 @@ class TestOSMHistoryBootstrap:
         job = self._make_job(params)
         history_rows_patch = patch("overture_osm.history.core.create_history_rows_view")
         patches = [
+            patch("overture_osm.history.bootstrap.unset_last_osc_date"),
             patch("overture_osm.history.bootstrap.tag_history_snapshot"),
             patch("overture_osm.history.bootstrap.drop_all_history_tags"),
             patch("overture_osm.history.bootstrap.set_last_osc_date"),
@@ -292,6 +298,31 @@ class TestOSMHistoryOSC:
         assert not any(v.startswith("area_") for v in views)
         assert not job.spark.sql.return_value.localCheckpoint.called
 
+    def test_deleted_relations_use_last_visible_member_ways(self):
+        job, mocks = self._run()
+
+        sql_calls = [c.args[0] for c in job.spark.sql.call_args_list]
+        assert any("WHERE type = 'way' AND is_last_visible" in sql for sql in sql_calls)
+        assert any(
+            "WHERE type = 'relation' AND op = 'delete'" in sql for sql in sql_calls
+        )
+        assert any(
+            "r.is_last_visible" in sql and "osc_deleted_relation_ids" in sql
+            for sql in sql_calls
+        )
+        assert any(
+            "FROM updated_relations_with_geometry" in sql
+            and "FROM deleted_relations_with_geometry" in sql
+            for sql in sql_calls
+        )
+
+        relation_geometry_calls = mocks["relations_geometry"].call_args_list
+        assert any(
+            call.kwargs["relations_data"] == "deleted_relations"
+            and call.kwargs["member_ways_geometry"] == "last_visible_ways_geometry"
+            for call in relation_geometry_calls
+        )
+
     def test_bbox_filters_osc_batch(self):
         job, mocks = self._run(bbox="-25,63,-13,67")
 
@@ -379,14 +410,16 @@ class TestOSMHistoryOSC:
                 return_value="2025-06-02",
             ),
             patch("overture_osm.history.osc.set_last_osc_date") as mock_set,
-            patch("overture_osm.history.osc.tag_history_snapshot") as mock_tag,
+            patch(
+                "overture_osm.history.osc.tag_history_snapshot_if_missing"
+            ) as mock_tag,
         ):
             job.execute_job()
 
         job.spark.read.parquet.assert_not_called()
         mock_set.assert_not_called()
-        # A no-op run still (re)tags the watermark day: the bootstrap stamps
-        # before it tags, so this heals a baseline tag a reset did not write.
+        # A no-op run creates a missing baseline tag but leaves an existing
+        # repair or rollback tag unchanged.
         mock_tag.assert_called_once_with(
             job.spark, "cat.osm.planet_history", "2025-06-02"
         )

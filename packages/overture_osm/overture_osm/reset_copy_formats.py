@@ -8,6 +8,7 @@ locations.
 from pyspark.sql import functions as F
 
 from overture_spark.job import SparkSedonaJob
+from typing_extensions import override
 
 
 class ResetCopyFormats(SparkSedonaJob):
@@ -21,6 +22,7 @@ class ResetCopyFormats(SparkSedonaJob):
             (MULTI)POLYGON WKT scope for dev runs
     """
 
+    @override
     def execute_job(self):
         input_path = self.get_param("input_path")
         geoparquet_output_path = self.get_param("geoparquet_output_path")

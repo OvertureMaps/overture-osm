@@ -7,7 +7,8 @@ from overture_osm.reset_copy_formats import ResetCopyFormats
 def test_reset_copy_formats_writes_parquet_and_geoparquet(mock_expr):
     mock_expr.side_effect = lambda expression: expression
     job = ResetCopyFormats()
-    job.spark = MagicMock()
+    spark = MagicMock()
+    job.spark = spark
     job.result = MagicMock()
     job.result.params = {
         "input_path": "s3a://bucket/staging",
@@ -21,7 +22,7 @@ def test_reset_copy_formats_writes_parquet_and_geoparquet(mock_expr):
     source.drop.return_value = source
     source.withColumn.return_value = source
     job.apply_test_area_filter = MagicMock(return_value=source)
-    job.spark.read.parquet.return_value = source
+    spark.read.parquet.return_value = source
 
     job.execute_job()
 

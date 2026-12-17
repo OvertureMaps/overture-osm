@@ -645,7 +645,6 @@ def get_osc_day_sequence_number(publish_date: str):
 
 # Define OSCData class to handle OpenStreetMap Change files
 class OSCData(object):
-    # Initialize data structure to store changes
     data = {
         "create": {"node": [], "way": [], "relation": []},
         "modify": {"node": [], "way": [], "relation": []},
@@ -659,6 +658,11 @@ class OSCData(object):
         frequency="minute",
         sequence_number=None,
     ):
+        self.data = {
+            "create": {"node": [], "way": [], "relation": []},
+            "modify": {"node": [], "way": [], "relation": []},
+            "delete": {"node": [], "way": [], "relation": []},
+        }
         if file_path:  # If file_path is given, load data from file
             with open(file_path, "r", encoding="utf-8") as xml:
                 self._iterparse_xml(xml)
@@ -735,20 +739,24 @@ class OSCData(object):
             if event == "start" and elem.tag in ("create", "modify", "delete"):
                 operation = elem.tag
             elif event == "end" and elem.tag == "node":
+                lat = elem.attrib.get("lat")
+                lon = elem.attrib.get("lon")
+                uid = elem.attrib.get("uid")
+                changeset = elem.attrib.get("changeset")
                 self.data[operation][elem.tag].append(
                     [
                         int(elem.attrib["id"]),
                         int(elem.attrib["version"]),
                         elem.attrib["timestamp"],
-                        int(elem.attrib["uid"]),
-                        elem.attrib["user"],
-                        int(elem.attrib["changeset"]),
+                        int(uid) if uid is not None else None,
+                        elem.attrib.get("user"),
+                        int(changeset) if changeset is not None else None,
                         {
                             tag.attrib["k"]: tag.attrib["v"]
                             for tag in elem.findall("tag")
                         },
-                        float(elem.attrib["lat"]),
-                        float(elem.attrib["lon"]),
+                        float(lat) if lat is not None else None,
+                        float(lon) if lon is not None else None,
                         None,
                         None,
                     ]

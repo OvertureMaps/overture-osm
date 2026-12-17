@@ -49,6 +49,7 @@ from overture_spark.bbox import BBOX_FIELDS
 from overture_spark.hadoop_fs import list_files
 from overture_spark.job import SparkSedonaJob
 from overture_spark.iceberg.tables import create_iceberg_table
+from typing_extensions import override
 
 # Param names shared by the adjudicator jobs for their two OSM snapshots.
 RESET_SNAPSHOT = {"path_param": "osm_geometry_path", "ds_param": "reset_snapshot_ds"}
@@ -840,6 +841,7 @@ class OSMAdjudicator(SparkSedonaJob):
             (MULTI)POLYGON WKT scope for dev runs
     """
 
+    @override
     def execute_job(self):
         entity_violations_table = self.get_param("entity_violations_table")
         entity_fast_forward_table = self.get_param("entity_fast_forward_table")
@@ -922,6 +924,7 @@ class OSMAdjudicatorStateSeeds(SparkSedonaJob):
             (MULTI)POLYGON WKT scope for dev runs
     """
 
+    @override
     def execute_job(self):
         entity_fast_forward_table = self.get_param("entity_fast_forward_table")
         output_path = self.get_param("output_path")
@@ -970,6 +973,7 @@ class OSMAdjudicatorFixContent(SparkSedonaJob):
         state_seeds_path: S3 path to the state-seeds job output
     """
 
+    @override
     def execute_job(self):
         base_ops_path = self.get_param("base_ops_path")
         state_seeds_path = self.get_param("state_seeds_path")
@@ -1019,6 +1023,7 @@ class OSMAdjudicatorMerge(SparkSedonaJob):
             (MULTI)POLYGON WKT scope for dev runs
     """
 
+    @override
     def execute_job(self):
         adjudicator_output_path = self.get_param("adjudicator_output_path")
         osm_reset_path = self.get_param("osm_in_overture_reset_path")

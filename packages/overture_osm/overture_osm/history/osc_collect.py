@@ -1,6 +1,7 @@
 """Download a single day of OSC (OpenStreetMap Change) data."""
 
 from overture_spark.job import SparkSedonaJob
+from typing_extensions import override
 
 from overture_osm.history import geometry
 
@@ -23,6 +24,7 @@ class OSMOscCollect(SparkSedonaJob):
         OSC replication publish date (YYYY-MM-DD).
     """
 
+    @override
     def execute_job(self):
         output_path = self.get_param("output_path")
         publish_date = self.get_param("publish_date")
