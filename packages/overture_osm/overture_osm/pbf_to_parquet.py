@@ -75,7 +75,7 @@ class PbfToParquetJob:
         command = ["s5cmd"]
         # s5cmd does not read AWS_ENDPOINT_URL itself. Only set when testing against localstack.
         endpoint_url = os.environ.get("AWS_ENDPOINT_URL")
-        if endpoint_url:
+        if endpoint_url is not None and endpoint_url != "":
             command += ["--endpoint-url", endpoint_url]
         return command + ["cp", input_s3_path, f"./{filename}"]
 
@@ -89,8 +89,9 @@ class PbfToParquetJob:
             text=True,
             errors="replace",
         ) as process:
-            for line in process.stdout:
-                print(line, end="", flush=True)
+            if process.stdout is not None:
+                for line in process.stdout:
+                    print(line, end="", flush=True)
         if process.returncode != 0:
             raise subprocess.CalledProcessError(process.returncode, list(command))
 
@@ -99,7 +100,9 @@ class PbfToParquetJob:
         """Peak memory and CPU time of the finished child processes, in place of `time -v`."""
         if resource is None:
             return
-        usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+        getrusage = getattr(resource, "getrusage")
+        rusage_children = getattr(resource, "RUSAGE_CHILDREN")
+        usage = getrusage(rusage_children)
         # ru_maxrss is KiB on Linux.
         print(
             f"Resource usage: max RSS {usage.ru_maxrss / 1024:.0f} MiB, "

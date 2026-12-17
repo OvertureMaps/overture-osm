@@ -91,7 +91,9 @@ Output as JSON:
 # ---------------------------------------------------------------------------
 def get_raw_inference_cte(table_name: str, ds: str | None = None) -> str:
     """Generate SQL CTE to extract prompt and generation from Bedrock inference output."""
-    ds_filter = f"\n            WHERE ds = '{ds}'" if ds else ""
+    ds_filter = (
+        f"\n            WHERE ds = '{ds}'" if ds is not None and ds != "" else ""
+    )
     return f"""
         raw as (
             SELECT

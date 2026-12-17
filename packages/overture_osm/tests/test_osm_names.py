@@ -8,6 +8,7 @@ Evaluated through Spark SQL so the Java regex escaping is exercised for real.
 """
 
 import pytest
+from typing import cast
 from pyspark.sql.types import (
     IntegerType,
     MapType,
@@ -74,7 +75,13 @@ NAME_CASES = [
 
 
 # NAME_CASES mixes plain tuples and pytest.param(..., id=...) entries.
-CASES = [(c.values if hasattr(c, "values") else c) for c in NAME_CASES]
+CASES: list[tuple[str | None, str | None]] = [
+    cast(
+        tuple[str | None, str | None],
+        getattr(c, "values", c),
+    )
+    for c in NAME_CASES
+]
 CASE_IDS = [
     getattr(c, "id", None) or repr(raw)[:40] for c, (raw, _) in zip(NAME_CASES, CASES)
 ]

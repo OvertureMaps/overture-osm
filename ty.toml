@@ -1,0 +1,16 @@
+# Shared ty config for every Python package.
+# Default rule set plus the stricter rules below: all must stay at zero.
+
+[rules]
+all = "error"
+blanket-ignore-comment = "error"
+disjoint-cast = "error"
+missing-direct-dependency = "error"
+missing-type-argument = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+redundant-condition-strict = "error"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
