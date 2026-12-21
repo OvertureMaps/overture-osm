@@ -1,7 +1,7 @@
 [project]
 name = "overture-osm"
 dynamic = ["version"]
-description = "Common OSM-to-Overture SQL helpers shared across theme packages"
+description = "Shared OSM history, geometry, and adjudication helpers for Overture packages"
 authors = [
     {name = "Overture Maps Foundation"}
 ]
@@ -19,7 +19,9 @@ classifiers = [
 ]
 dependencies = [
     "overture-core>=3.0.0,<4.0.0",
-    "overture-spark>=1.3.0,<2.0.0",
+    "overture-spark>=1.7.1,<2.0.0",
+    "requests>=2.28.0",
+    "typing-extensions>=4.4",
 ]
 
 [project.urls]
@@ -29,9 +31,12 @@ Issues = "https://github.com/OvertureMaps/overture-osm/issues"
 
 [project.optional-dependencies]
 dev = [
-    "pyspark>=3.5.0",
+    "apache-sedona==1.6.1",
+    "pyspark==3.5.0",
     "pytest>=9.1.1",
     "pytest-cov>=7.0.0",
+    "shapely>=2.0",
+    "ty==1.1.0",
 ]
 
 [build-system]
@@ -39,7 +44,14 @@ requires = ["setuptools>=77.0.3", "setuptools_scm>=8.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["overture_osm"]
+packages = [
+    "overture_osm",
+    "overture_osm.adjudicator",
+    "overture_osm.history",
+]
+
+[tool.setuptools.package-data]
+overture_osm = ["py.typed"]
 
 [tool.setuptools_scm]
 root = "../.."

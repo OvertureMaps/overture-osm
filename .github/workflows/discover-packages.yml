@@ -16,6 +16,11 @@ name: Discover Packages
 
 on:
   workflow_call:
+    inputs:
+      all:
+        description: Return every package, ignoring the diff.
+        type: boolean
+        default: false
     outputs:
       packages:
         description: JSON array of package directory names (relative to packages/) for this event.
@@ -40,7 +45,7 @@ jobs:
 
       - name: Find changed package directories
         id: changed-dirs
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && !inputs.all
         uses: lowlysre/are-we-changed@6055afb587c46c0585ddc7caac0cbfe65322622a # v0.1.0
         with:
           files: packages/**
@@ -54,6 +59,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           CHANGED_DIRS: ${{ steps.changed-dirs.outputs.all_modified_files }}
+          ALL_PACKAGES: ${{ inputs.all }}
         with:
           script: |
             const fs = require('fs');
@@ -64,7 +70,7 @@ jobs:
               fs.existsSync(path.join('packages', name, 'tests'));
 
             const candidates =
-              context.eventName !== 'push'
+              context.eventName !== 'push' || process.env.ALL_PACKAGES === 'true'
                 ? fs.readdirSync('packages', { withFileTypes: true })
                     .filter((entry) => entry.isDirectory())
                     .map((entry) => entry.name)

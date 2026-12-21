@@ -31,6 +31,38 @@ jobs:
           args: "check"
           version-file: "pyproject.toml"
 
+  discover-packages:
+    name: discover-packages
+    permissions:
+      contents: read
+    uses: $/.github/workflows/discover-packages.yml
+    with:
+      all: true
+
+  types:
+    name: types (${{ matrix.package }})
+    needs: discover-packages
+    if: needs.discover-packages.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.discover-packages.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install package
+        working-directory: packages/${{ matrix.package }}
+        run: uv sync --all-extras
+      - name: ty check
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: uv run ty check --project "packages/$PACKAGE" --config-file ty.toml --python "packages/$PACKAGE/.venv"
+
   # Rollup status job - require this in branch protection
   rollup-lint-status:
     name: rollup-lint-status
@@ -38,6 +70,8 @@ jobs:
     permissions: {} # are-we-good only reads job results from `needs` context
     needs:
       - python
+      - discover-packages
+      - types
     if: always()
     steps:
       - uses: lowlydba/are-we-good@6b10e5f2697555fbaf7f8f37ce38d4454c954a4c # v1.2.2
