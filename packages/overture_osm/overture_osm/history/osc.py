@@ -83,9 +83,9 @@ class OSMHistoryOSC(SparkSedonaJob):
         to_apply = core.select_osc_bundles_to_apply(bundles, last_applied)
         if not to_apply:
             print(f"History table already at {last_applied}; nothing to merge.")
-            # The merge path tags before it stamps, but the bootstrap stamps
-            # before it tags, so heal a missing baseline tag without replacing
-            # an existing tag and overwriting a repair snapshot.
+            # Both merge and bootstrap tag before stamping, so this only heals
+            # a missing watermark tag defensively without replacing an existing tag
+            # or overwriting a repair snapshot.
             # select_osc_bundles_to_apply raises when the watermark is unset.
             assert last_applied is not None
             tag_history_snapshot_if_missing(self.spark, history_table, last_applied)
