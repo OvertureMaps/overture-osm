@@ -31,12 +31,12 @@ Issues = "https://github.com/OvertureMaps/overture-osm/issues"
 
 [project.optional-dependencies]
 dev = [
-    "apache-sedona==1.6.1",
+    "apache-sedona==1.9.1",
     "pyspark==3.5.0",
     "pytest>=9.1.1",
     "pytest-cov>=7.0.0",
     "shapely>=2.0",
-    "ty==1.1.0",
+    "ty==1.4.0",
 ]
 
 [build-system]
